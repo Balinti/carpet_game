@@ -146,7 +146,8 @@ class GameBoard extends StatelessWidget {
               for (var b = 0; b < boards; b++) ...[
                 if (b > 0) const SizedBox(width: boardGap - 12),
                 Container(
-                  padding: const EdgeInsets.all(6),
+                  // Gives the growing frame its room, so nothing overflows.
+                  padding: EdgeInsets.all(full ? 6 - 3 * pulse : 6),
                   child: Container(
                     decoration: BoxDecoration(
                       border: Border.all(

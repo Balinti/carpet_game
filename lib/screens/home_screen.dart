@@ -3,6 +3,7 @@ import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
 
+import '../assessment/assessment.dart';
 import 'assessment_intro.dart';
 import '../game/practice_save.dart';
 import '../l10n/l10n.dart';
@@ -15,6 +16,8 @@ import '../onboarding/onboarding_strings.dart';
 import '../onboarding/welcome/tile_art.dart';
 import 'account_sheet.dart';
 import 'assessment_screen.dart';
+import 'bot_screen.dart';
+import 'results_screen.dart';
 import 'game_screen.dart';
 
 /// Home screen: animated aurora background, glass cards, a glowing
@@ -35,8 +38,14 @@ class HomeScreen extends StatefulWidget {
   /// Tests turn the endless background animation off so pumpAndSettle ends.
   static bool debugAnimate = true;
 
+  /// The signed-in player: assessments started here are saved for them.
+  final String? userId;
+  final AssessmentStore? assessmentStore;
+
   const HomeScreen({
     super.key,
+    this.userId,
+    this.assessmentStore,
     this.onSignOut,
     this.onOpenDashboard,
     this.accountDeletion,
@@ -66,6 +75,12 @@ class _S {
   String get practiceSub =>
       _t('Pick a board size', 'Elige un tamaño', 'בוחרים גודל לוח');
   String get resume => _t('Continue', 'Seguir', 'המשך');
+  String get reports => _t('My reports', 'Mis informes', 'הדוחות שלי');
+  String get reportsSub => _t(
+      'Every report stays here', 'Todos los informes', 'כל הדוחות נשמרים כאן');
+  String get bot => _t('Watch the bot play', 'Mira jugar al bot', 'הבוט משחק');
+  String get botSub => _t('It solves the boards and explains how',
+      'Resuelve los tableros y explica cómo', 'פותר את הלוחות ומסביר איך');
   String get paths => _t('Game paths', 'Modos de juego', 'מסלולי משחק');
   String get levels => _t('Level path', 'Ruta de niveles', 'מסלול שלבים');
   String get levelsSub => _t('12 levels, from 2×2 up to 6×6',
@@ -180,8 +195,36 @@ class _HomeScreenState extends State<HomeScreen>
                               title: s.assessment,
                               subtitle: s.assessmentSub,
                               start: s.start,
-                              onTap: () =>
-                                  _push((_) => const AssessmentScreen()),
+                              onTap: () => _push((_) => AssessmentScreen(
+                                    userId: widget.userId,
+                                    store: widget.assessmentStore,
+                                  )),
+                            ),
+                            const SizedBox(height: 14),
+                            _PathCard(
+                              key: const ValueKey('reports_card'),
+                              title: s.reports,
+                              subtitle: s.reportsSub,
+                              icon: Icons.insights_rounded,
+                              colors: const [
+                                Color(0xFFFFC93C),
+                                Color(0xFFFF8A3D)
+                              ],
+                              onTap: () => _push((_) => ResultsScreen(
+                                  store: widget.assessmentStore ??
+                                      LocalAssessmentStore())),
+                            ),
+                            const SizedBox(height: 12),
+                            _PathCard(
+                              key: const ValueKey('bot_card'),
+                              title: s.bot,
+                              subtitle: s.botSub,
+                              icon: Icons.smart_toy_rounded,
+                              colors: const [
+                                Color(0xFF9B5CFF),
+                                Color(0xFFFF5CC8)
+                              ],
+                              onTap: () => _push((_) => const BotScreen()),
                             ),
                             const SizedBox(height: 30),
                             _SectionTitle(s.practice, s.practiceSub),
@@ -836,6 +879,7 @@ class _MiniGrid extends StatelessWidget {
 /// Frosted-glass card for a game path.
 class _PathCard extends StatelessWidget {
   const _PathCard({
+    super.key,
     required this.title,
     required this.subtitle,
     required this.icon,

@@ -6,6 +6,7 @@ import '../telemetry.dart';
 
 import '../assessment/assessment.dart';
 import '../game/game_state.dart';
+import '../l10n/app_localizations.dart';
 import '../models/models.dart';
 import '../widgets/visual_style.dart';
 import '../game/practice_save.dart';
@@ -251,7 +252,18 @@ class AssessmentResultsView extends StatelessWidget {
               Expanded(
                 child: Padding(
                   padding: const EdgeInsets.fromLTRB(12, 10, 12, 0),
-                  child: AssessmentSummary(result: result),
+                  child: Column(children: [
+                    Expanded(child: AssessmentSummary(result: result)),
+                    Text(
+                        AppLocalizations.of(context).language ==
+                                AppLanguage.hebrew
+                            ? 'הדוח נשמר ב"הדוחות שלי" במסך הבית'
+                            : 'Saved under "My reports" on the home screen',
+                        textAlign: TextAlign.center,
+                        style: TextStyle(
+                            color: st.onTray.withValues(alpha: 0.8),
+                            fontSize: 14)),
+                  ]),
                 ),
               ),
               Padding(

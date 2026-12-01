@@ -38,6 +38,10 @@ class GameScreen extends StatefulWidget {
   /// (free practice) the board stays saved and the screen closes.
   final VoidCallback? onGiveUp;
 
+  /// Watching the bot play: no moves are sent to the player's record, and
+  /// these buttons replace back / help / stuck.
+  final List<Widget>? spectatorTools;
+
   const GameScreen({
     super.key,
     required this.mode,
@@ -47,6 +51,7 @@ class GameScreen extends StatefulWidget {
     this.showRestart = true,
     this.resumeFrom,
     this.onGiveUp,
+    this.spectatorTools,
   });
 
   @override
@@ -82,6 +87,8 @@ class _GameScreenState extends State<GameScreen>
 
   void _startTracking() {
     _tracker?.dispose();
+    _tracker = null;
+    if (widget.spectatorTools != null) return;
     _tracker = MoveTracker.forUser({
       'mode': widget.practiceGridSize != null
           ? 'practice'
@@ -164,19 +171,20 @@ class _GameScreenState extends State<GameScreen>
     final solved = _gameState.confirmedSolved;
     if (solved && !_wasSolved) {
       playSuccess();
-      Telemetry.log('grid_solved', {
-        'grid': _gameState.targetGridSize,
-        'mode': widget.practiceGridSize != null
-            ? 'practice'
-            : (widget.gameState != null ? 'assessment' : widget.mode.name),
-      });
+      if (widget.spectatorTools == null)
+        Telemetry.log('grid_solved', {
+          'grid': _gameState.targetGridSize,
+          'mode': widget.practiceGridSize != null
+              ? 'practice'
+              : (widget.gameState != null ? 'assessment' : widget.mode.name),
+        });
       widget.onSolved?.call();
     }
     _wasSolved = solved;
 
     // Full but not matching: log how many edges are wrong (diagnostics).
     final full = _gameState.showResult;
-    if (full && !solved && !_wasFull) {
+    if (full && !solved && !_wasFull && widget.spectatorTools == null) {
       Telemetry.log('grid_full_mismatch', {
         'grid': _gameState.targetGridSize,
         'boards': _gameState.boards,
@@ -358,19 +366,20 @@ class _GameScreenState extends State<GameScreen>
         );
 
     final portrait = _portrait;
-    final icons = <Widget>[
-      smallIcon(Icons.arrow_back, () => Navigator.maybePop(context)),
-      if (_gameState.canGoToPreviousLevel)
-        smallIcon(Icons.skip_previous, _goToPreviousLevel),
-      smallIcon(Icons.help_outline, _showInstructions),
-      IconButton(
-        key: const ValueKey('give_up'),
-        tooltip: 'נתקעתי',
-        icon: Icon(Icons.sentiment_dissatisfied_outlined, color: iconColor),
-        onPressed: _confirmGiveUp,
-      ),
-      if (widget.showRestart) smallIcon(Icons.refresh, _restartGame),
-    ];
+    final icons = widget.spectatorTools ??
+        <Widget>[
+          smallIcon(Icons.arrow_back, () => Navigator.maybePop(context)),
+          if (_gameState.canGoToPreviousLevel)
+            smallIcon(Icons.skip_previous, _goToPreviousLevel),
+          smallIcon(Icons.help_outline, _showInstructions),
+          IconButton(
+            key: const ValueKey('give_up'),
+            tooltip: 'נתקעתי',
+            icon: Icon(Icons.sentiment_dissatisfied_outlined, color: iconColor),
+            onPressed: _confirmGiveUp,
+          ),
+          if (widget.showRestart) smallIcon(Icons.refresh, _restartGame),
+        ];
     final board = GameBoard(
       gameState: _gameState,
       onPositionTap: _placeTile,
@@ -384,6 +393,7 @@ class _GameScreenState extends State<GameScreen>
       onTileReplace: _replaceTile,
       showMatchFeedback: widget.mode.showMatchFeedback,
     );
+    final watching = widget.spectatorTools != null;
     final hand = Padding(
       padding: const EdgeInsets.all(6),
       child: PlayerHand(
@@ -416,9 +426,16 @@ class _GameScreenState extends State<GameScreen>
                       mainAxisAlignment: MainAxisAlignment.spaceEvenly,
                       children: icons,
                     ),
-                    Expanded(flex: 5, child: board),
-                    _buildControlStrip(vertical: false),
-                    Expanded(flex: 4, child: hand),
+                    Expanded(
+                        flex: 5,
+                        child:
+                            AbsorbPointer(absorbing: watching, child: board)),
+                    AbsorbPointer(
+                        absorbing: watching,
+                        child: _buildControlStrip(vertical: false)),
+                    Expanded(
+                        flex: 4,
+                        child: AbsorbPointer(absorbing: watching, child: hand)),
                   ],
                 )
               : Row(
@@ -427,14 +444,21 @@ class _GameScreenState extends State<GameScreen>
                       mainAxisAlignment: MainAxisAlignment.spaceEvenly,
                       children: icons,
                     ),
-                    Expanded(flex: 3, child: board),
-                    _buildControlStrip(vertical: true),
-                    Expanded(flex: 2, child: hand),
+                    Expanded(
+                        flex: 3,
+                        child:
+                            AbsorbPointer(absorbing: watching, child: board)),
+                    AbsorbPointer(
+                        absorbing: watching,
+                        child: _buildControlStrip(vertical: true)),
+                    Expanded(
+                        flex: 2,
+                        child: AbsorbPointer(absorbing: watching, child: hand)),
                   ],
                 ),
         ),
       ),
-      floatingActionButton: _gameState.gameOver
+      floatingActionButton: _gameState.gameOver && !watching
           ? FloatingActionButton(
               onPressed: _restartGame,
               child: const Icon(Icons.replay),

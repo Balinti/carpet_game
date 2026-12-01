@@ -386,14 +386,20 @@ class GameState extends ChangeNotifier {
   }
 
   /// Initialize a single practice grid (1x1 .. 6x6) with all 36 pieces.
-  static GameState newPractice(int gridSize, {int boards = 1}) {
+  /// With [deal]: exactly these pieces, in this order and orientation (the
+  /// same start for another player, see BotScreen).
+  static GameState newPractice(int gridSize,
+      {int boards = 1, List<CarpetTile>? deal}) {
     final players = [Player(id: 'player_0', name: 'Builder')];
     final state = GameState(mode: GameMode.regularFlow, players: players);
     state._practiceGridSize = gridSize;
     state._boards = boards;
+    state._deal = deal;
     state._initPractice();
     return state;
   }
+
+  List<CarpetTile>? _deal;
 
   void _initPractice() {
     final size = _practiceGridSize!;
@@ -404,9 +410,11 @@ class GameState extends ChangeNotifier {
     _gameOver = false;
     _selectedTile = null;
     _checked = false;
-    _availablePieces = CarpetTile.getBuildTiles()
-        .map((t) => t.copyWithId('tile_${_nextTileId++}'))
-        .toList();
+    _availablePieces = _deal != null
+        ? List.of(_deal!)
+        : CarpetTile.getBuildTiles()
+            .map((t) => t.copyWithId('tile_${_nextTileId++}'))
+            .toList();
     board.clear();
     _history.clear();
     _recalculateBoundaries();
@@ -414,7 +422,8 @@ class GameState extends ChangeNotifier {
     _dealt
       ..clear()
       ..addEntries(_availablePieces.map((t) => MapEntry(t.id, t)));
-    final pieces = List<CarpetTile>.from(_availablePieces)..shuffle();
+    final pieces = List<CarpetTile>.from(_availablePieces);
+    if (_deal == null) pieces.shuffle();
     for (final tile in pieces) {
       currentPlayer.addTile(tile);
     }

@@ -58,6 +58,10 @@ class FirestoreQuestionnaireStore implements QuestionnaireStore {
   }
 }
 
+/// The signed-in player's results: this device + Firestore.
+AssessmentStore playerAssessmentStore(String uid) =>
+    SyncedAssessmentStore(uid, remote: FirestoreAssessmentStore(uid));
+
 class FirestoreAssessmentStore implements AssessmentStore {
   final String uid;
   final FirebaseFirestore db;
@@ -74,9 +78,14 @@ class FirestoreAssessmentStore implements AssessmentStore {
   @override
   Future<List<AssessmentResult>> all() async {
     final q = await _col.get();
-    return [
-      for (final d in q.docs)
-        AssessmentResult.fromJson(Map<String, dynamic>.from(d.data())),
-    ];
+    final out = <AssessmentResult>[];
+    for (final d in q.docs) {
+      try {
+        out.add(AssessmentResult.fromJson(Map<String, dynamic>.from(d.data())));
+      } catch (_) {
+        // One unreadable result must not hide the others.
+      }
+    }
+    return out;
   }
 }

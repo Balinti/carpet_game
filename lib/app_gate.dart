@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 
-import 'assessment/assessment.dart';
 import 'firestore_stores.dart';
 import 'onboarding/account_deletion_firebase.dart';
 import 'onboarding/auth/firebase_auth_service.dart';
@@ -47,7 +46,7 @@ class _AppGateState extends State<AppGate> {
     var hasAssessment = false;
     try {
       hasAssessment =
-          (await FirestoreAssessmentStore(profile.uid).all()).isNotEmpty;
+          (await playerAssessmentStore(profile.uid).all()).isNotEmpty;
     } catch (_) {}
     if (!mounted) return;
     setState(() => _stage = hasAssessment ? _Stage.home : _Stage.assessment);
@@ -75,11 +74,13 @@ class _AppGateState extends State<AppGate> {
       case _Stage.assessment:
         return AssessmentScreen(
           userId: _uid,
-          store: FirestoreAssessmentStore(_uid!),
+          store: playerAssessmentStore(_uid!),
           onDone: () => setState(() => _stage = _Stage.home),
         );
       case _Stage.home:
         return HomeScreen(
+          userId: _uid,
+          assessmentStore: _uid == null ? null : playerAssessmentStore(_uid!),
           onOpenDashboard: _isAdmin
               ? () => Navigator.push(
                     context,

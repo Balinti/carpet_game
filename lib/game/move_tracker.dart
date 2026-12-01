@@ -23,8 +23,9 @@ class MoveTracker {
     this.maxWait = const Duration(seconds: 4),
   }) : _now = now ?? DateTime.now {
     _startedAt = _now();
+    // Not 1 << 32: that is 0 in the browser and nextInt(0) throws.
     sid = '${_startedAt.millisecondsSinceEpoch}'
-        '${math.Random().nextInt(1 << 32).toRadixString(36)}';
+        '${math.Random().nextInt(0x7fffffff).toRadixString(36)}';
   }
 
   /// Stores one chunk. Errors are ignored: tracking never blocks play.
