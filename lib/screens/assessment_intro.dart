@@ -49,11 +49,11 @@ class _AssessmentIntroState extends State<AssessmentIntro>
   static const _he = 'לפנייך משטח. עלייך לגרור את החלקים ולמלא אותו.\n'
       'עלייך לשמור על חוק הצבעים: מחברים צבע לצבע.\n\n'
       'המטרה: להשלים את הלוח כמה שיותר מהר, '
-      'ועם כמה שפחות הרמות והחלפות של חלקים.';
+      'ועם כמה שפחות מהלכים וסיבובים.';
   static const _en = 'In front of you is a board. Drag the pieces to fill it.\n'
       'Keep the color rule: join color to color.\n\n'
       'Your goal: complete the board as fast as you can, with as few '
-      'pick-ups and switches of pieces as possible.';
+      'moves and rotations as possible.';
 
   // Left piece: right edge blue. Right piece: left edge blue (correct)
   // or yellow (wrong).
