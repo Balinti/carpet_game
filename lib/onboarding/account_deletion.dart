@@ -65,8 +65,14 @@ class AccountDeletionService {
   final LocalDataStore local;
 
   /// Every subcollection under `users/{uid}` the app writes
-  /// (telemetry.dart, firestore_stores.dart).
-  static const subcollections = ['events', 'assessments', 'questionnaires'];
+  /// (telemetry.dart, firestore_stores.dart,
+  /// move_tracker.dart).
+  static const subcollections = [
+    'events',
+    'assessments',
+    'questionnaires',
+    'plays',
+  ];
 
   Future<void> deleteAccount({required PasswordPrompt askPassword}) async {
     final uid = auth.currentUid;

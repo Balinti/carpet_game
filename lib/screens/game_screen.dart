@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'assessment_intro.dart';
 import '../game/game_state.dart';
+import '../game/move_tracker.dart';
 import '../game/practice_save.dart';
 import '../l10n/l10n.dart';
 import '../models/models.dart';
@@ -67,6 +68,28 @@ class _GameScreenState extends State<GameScreen>
       vsync: this,
     );
     _gameState.addListener(_onGameStateChanged);
+    _startTracking();
+    _lifecycle = AppLifecycleListener(
+      onInactive: () => _tracker?.flush(),
+      onHide: () => _tracker?.flush(),
+      onPause: () => _tracker?.flush(),
+    );
+  }
+
+  /// Every move goes to Firestore as it happens (see MoveTracker).
+  MoveTracker? _tracker;
+  late final AppLifecycleListener _lifecycle;
+
+  void _startTracking() {
+    _tracker?.dispose();
+    _tracker = MoveTracker.forUser({
+      'mode': widget.practiceGridSize != null
+          ? 'practice'
+          : (widget.gameState != null ? 'assessment' : widget.mode.name),
+      'grid': _gameState.targetGridSize,
+      'boards': _gameState.boards,
+    })
+      ?..attach(_gameState);
   }
 
   @override
@@ -78,6 +101,7 @@ class _GameScreenState extends State<GameScreen>
       _gameState = widget.gameState!;
       _wasSolved = _gameState.confirmedSolved;
       _gameState.addListener(_onGameStateChanged);
+      _startTracking();
     }
   }
 
@@ -108,6 +132,8 @@ class _GameScreenState extends State<GameScreen>
   @override
   void dispose() {
     _gameState.removeListener(_onGameStateChanged);
+    _lifecycle.dispose();
+    _tracker?.dispose();
     if (widget.gameState == null) _gameState.dispose();
     _celebrationController.dispose();
     _throwBackTimer?.cancel();

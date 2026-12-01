@@ -50,8 +50,30 @@ class GameState extends ChangeNotifier {
       [t.top, t.right, t.bottom, t.left].map((c) => c.name[0]).join();
   static String tileCode(CarpetTile t) => '${t.id}:${orient(t)}';
 
-  void _log(String kind, [Map<String, Object?> data = const {}]) =>
-      _recorder?.log(kind, data);
+  void _log(String kind, [Map<String, Object?> data = const {}]) {
+    _recorder?.log(kind, data);
+    onTrack?.call(kind, data);
+  }
+
+  /// Receives every move in every mode (see MoveTracker).
+  void Function(String kind, Map<String, Object?> data)? onTrack;
+
+  /// Moves only the live tracking needs (not part of the replayable log).
+  void _track(String kind, [Map<String, Object?> data = const {}]) =>
+      onTrack?.call(kind, data);
+
+  /// Everything needed to replay from this moment.
+  Map<String, Object?> trackSnapshot() => {
+        'grid': _targetGridSize,
+        'boards': _boards,
+        if (_practiceGridSize == null) 'level': _currentLevel,
+        if (mode == GameMode.shapeFlow) 'shape': _currentTargetShape?.name,
+        'hand': [for (final t in currentPlayer.hand) tileCode(t)],
+        'board': [
+          for (final e in board.entries)
+            {'r': e.key.row, 'c': e.key.col, 'p': tileCode(e.value)},
+        ],
+      };
 
   /// "I'm stuck": the player stops this board (kept for analysis).
   void giveUp() {
@@ -66,7 +88,11 @@ class GameState extends ChangeNotifier {
   /// Tell the recorder about grid-full / solved transitions.
   void _recordBoardState() {
     final r = recorder;
-    if (r == null) return;
+    if (r == null) {
+      if (checked && isSolved && !_recordedSolved) _track('solved');
+      _recordedSolved = checked && isSolved;
+      return;
+    }
     if (isGridFull && !_recordedFull) {
       _recordedFull = true;
       r.onGridFull(_countMismatches());
@@ -201,15 +227,20 @@ class GameState extends ChangeNotifier {
   void pickUpTile(CarpetTile tile) {
     _selectedBoardTileId = null;
     recorder?.onPick(tile.id);
+    _track('pick', {'id': tile.id, 'how': 'drag'});
   }
 
   /// A drag of a tray piece ended without a drop.
   void dropCancelled(CarpetTile tile) {
     if (_selectedTile?.id != tile.id) recorder?.onPickCancelled(tile.id);
+    _track('unpick', {'id': tile.id});
   }
 
   /// The help screen was opened.
-  void recordHelpOpened() => recorder?.onHelpOpened();
+  void recordHelpOpened() {
+    recorder?.onHelpOpened();
+    _track('help');
+  }
 
   /// Id of the placed piece selected on the board (red frame + rotate buttons).
   String? _selectedBoardTileId;
@@ -230,6 +261,7 @@ class GameState extends ChangeNotifier {
     // Tapping always makes this piece the current one (no toggling off).
     _selectedBoardTileId = tile.id;
     _selectedTile = null;
+    _track('select', {'id': tile.id, 'r': position.row, 'c': position.col});
     _updatePositions();
     notifyListeners();
   }
@@ -381,6 +413,7 @@ class GameState extends ChangeNotifier {
       currentPlayer.addTile(tile);
     }
     _message = 'Fill the $size×$size grid!';
+    _track('start', trackSnapshot());
     _updatePositions();
     notifyListeners();
   }
@@ -460,6 +493,7 @@ class GameState extends ChangeNotifier {
 
     _message =
         'Level $level: Fill the ${config.gridDescription} grid! (${_availablePieces.length} pieces)';
+    _track('start', trackSnapshot());
     _updatePositions();
     notifyListeners();
   }
@@ -545,8 +579,10 @@ class GameState extends ChangeNotifier {
   void selectTile(CarpetTile? tile) {
     if (tile != null) {
       recorder?.onPick(tile.id);
+      _track('pick', {'id': tile.id, 'how': 'tap'});
     } else if (_selectedTile != null) {
       recorder?.onPickCancelled(_selectedTile!.id);
+      _track('unpick', {'id': _selectedTile!.id});
     }
     _selectedTile = tile;
     if (tile != null) _selectedBoardTileId = null;
@@ -743,6 +779,12 @@ class GameState extends ChangeNotifier {
   /// Place a specific tile at a position (used for drag-and-drop).
   bool placeTileAt(CarpetTile tile, BoardPosition position) {
     if (!canPlaceTile(tile, position)) {
+      _track('reject', {
+        'id': tile.id,
+        'r': position.row,
+        'c': position.col,
+        'o': orient(tile),
+      });
       _message = 'Try another spot!';
       notifyListeners();
       return false;
@@ -775,6 +817,13 @@ class GameState extends ChangeNotifier {
     // Generate feedback message
     _generatePlacementMessage();
 
+    _log('place', {
+      'id': tile.id,
+      'r': position.row,
+      'c': position.col,
+      'o': orient(tile),
+    });
+
     // Handle mode-specific logic
     switch (mode) {
       case GameMode.regularFlow:
@@ -791,12 +840,6 @@ class GameState extends ChangeNotifier {
     _selectedBoardTileId = tile.id;
     _updatePositions();
     recorder?.onPlace(tile.id);
-    _log('place', {
-      'id': tile.id,
-      'r': position.row,
-      'c': position.col,
-      'o': orient(tile),
-    });
     _recordBoardState();
     notifyListeners();
     return true;
@@ -1028,6 +1071,7 @@ class GameState extends ChangeNotifier {
         // Return tiles to hand and select next shape
         _returnTilesToHand();
         _selectNextTargetShape();
+        _track('start', trackSnapshot());
         _message =
             '${_currentTargetShape?.displayName ?? "Shape"} complete! (${_completedShapeTypes.length}/7) - Now: Build a ${_currentTargetShape?.displayName}!';
       } else {
@@ -1082,6 +1126,7 @@ class GameState extends ChangeNotifier {
     board.remove(action.position);
     players[action.playerIndex].addTile(action.tile);
     _currentPlayerIndex = action.playerIndex;
+    _track('start', {'why': 'undo', ...trackSnapshot()});
 
     // Recalculate boundaries
     _recalculateBoundaries();
@@ -1153,6 +1198,7 @@ class GameState extends ChangeNotifier {
 
       _targetGridSize = 2;
       _selectNextTargetShape();
+      _track('start', trackSnapshot());
       _updatePositions();
     }
 

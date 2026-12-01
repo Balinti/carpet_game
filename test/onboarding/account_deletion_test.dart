@@ -81,6 +81,7 @@ void main() {
     'col:u1/events',
     'col:u1/assessments',
     'col:u1/questionnaires',
+    'col:u1/plays',
     'doc:u1',
     'local:u1',
   ];
