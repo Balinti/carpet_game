@@ -29,6 +29,14 @@ jobs:
       - name: Build web
         run: flutter build web --release --pwa-strategy=none --base-href "/carpet_game/"
 
+      - name: Stamp the build id (so phones never run an old cached version)
+        run: |
+          set -e
+          echo "$GITHUB_SHA" > build/web/build.txt
+          sed -i "s/BUILD_ID/$GITHUB_SHA/g" build/web/index.html
+          sed -i "s#\"mainJsPath\":\"main.dart.js\"#\"mainJsPath\":\"main.dart.js?v=$GITHUB_SHA\"#" build/web/flutter_bootstrap.js
+          grep -q "main.dart.js?v=$GITHUB_SHA" build/web/flutter_bootstrap.js
+
       - name: Replace service worker with a cache-clearing one
         # Old builds cached the app on phones; this worker wipes those caches
         # and removes itself so every visit gets the latest version.
