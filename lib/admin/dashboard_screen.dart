@@ -108,7 +108,9 @@ class _DashboardScreenState extends State<DashboardScreen> {
         'uid,name,age,group,assessment_started_utc,round,grid,duration_s,'
         'active_s,rotations,rot_cw,rot_ccw,placements,avg_gap_s,'
         'avg_pick_to_place_s,back_to_builder,help_opens,board_moves,'
-        'mismatches_first_full,min_rotations,wrong_finish_checks\n');
+        'mismatches_first_full,min_rotations,wrong_finish_checks,'
+        'median_pick_delay_s,picks,abandoned_picks,switches,'
+        'median_finish_delay_s,extra_finish_taps\n');
     for (final r in _rows) {
       for (var i = 0; i < r.result.rounds.length; i++) {
         final m = r.result.rounds[i];
@@ -136,6 +138,13 @@ class _DashboardScreenState extends State<DashboardScreen> {
           m.mismatchesWhenFirstFull ?? '',
           m.minRotations ?? '',
           m.wrongFinishChecks,
+          _secs(AssessmentInsights.median(m.pickDelaysMs)),
+          m.hasBehavior ? m.picks : '',
+          m.hasBehavior ? m.abandonedPicks : '',
+          m.hasBehavior ? m.switches : '',
+          _secs(AssessmentInsights.median(
+              [for (final c in m.finishChecks) c.delayMs])),
+          m.hasBehavior ? m.extraFinishTaps : '',
         ].join(','));
       }
     }
@@ -301,6 +310,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                           MaterialPageRoute(
                             builder: (_) => AssessmentReportScreen(
                               result: r.result,
+                              professional: true,
                               title:
                                   '${r.name} · ${r.age ?? '—'} · ${_date(r.result.startedAt)}',
                             ),

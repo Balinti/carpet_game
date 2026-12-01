@@ -1,3 +1,10 @@
+/// One press of "I finished": time since the last action, and the verdict.
+class FinishCheck {
+  final int delayMs;
+  final bool ok;
+  const FinishCheck(this.delayMs, this.ok);
+}
+
 /// Data recorded for one assessment round (one grid).
 ///
 /// All `*Ms` timestamps are milliseconds since the round started.
@@ -47,6 +54,33 @@ class RoundMetrics {
   /// "I finished" pressed while the board still had mistakes.
   final int wrongFinishChecks;
 
+  /// Time from the previous action to each pick of a tray piece (search /
+  /// thinking time). Null in rounds saved before this was measured.
+  final List<int>? pickDelays;
+  List<int> get pickDelaysMs => pickDelays ?? const [];
+
+  /// Tray pieces picked up (also those not placed).
+  final int picks;
+
+  /// Picked pieces let go, or changed for another, without being placed.
+  final int abandonedPicks;
+
+  /// Every press of "I finished" on a full board.
+  final List<FinishCheck> finishChecks;
+
+  /// Taps on "I finished" while there was nothing to check.
+  final int extraFinishTaps;
+
+  /// The measurements above exist for this round.
+  bool get hasBehavior => pickDelays != null;
+
+  /// Changes of mind: let go, replaced, moved or sent back.
+  int get switches =>
+      abandonedPicks + replacements + boardMoves + backToBuilder;
+
+  /// Squares to fill.
+  int get cells => gridSize * gridSize * boards;
+
   /// Times this round was left and continued later.
   final int resumes;
 
@@ -80,6 +114,11 @@ class RoundMetrics {
     this.mismatchesWhenFirstFull,
     this.minRotations,
     this.wrongFinishChecks = 0,
+    this.pickDelays,
+    this.picks = 0,
+    this.abandonedPicks = 0,
+    this.finishChecks = const [],
+    this.extraFinishTaps = 0,
     this.resumes = 0,
     this.gaveUpMs,
     this.deal = const [],
@@ -117,6 +156,13 @@ class RoundMetrics {
         'mismatchesWhenFirstFull': mismatchesWhenFirstFull,
         'minRotations': minRotations,
         'wrongFinishChecks': wrongFinishChecks,
+        'pickDelaysMs': pickDelays,
+        'picks': picks,
+        'abandonedPicks': abandonedPicks,
+        'finishChecks': [
+          for (final c in finishChecks) {'ms': c.delayMs, 'ok': c.ok},
+        ],
+        'extraFinishTaps': extraFinishTaps,
         'resumes': resumes,
         'gaveUpMs': gaveUpMs,
         'deal': deal,
@@ -145,6 +191,14 @@ class RoundMetrics {
       mismatchesWhenFirstFull: optInt('mismatchesWhenFirstFull'),
       minRotations: optInt('minRotations'),
       wrongFinishChecks: optInt('wrongFinishChecks') ?? 0,
+      pickDelays: j['pickDelaysMs'] == null ? null : ints('pickDelaysMs'),
+      picks: optInt('picks') ?? 0,
+      abandonedPicks: optInt('abandonedPicks') ?? 0,
+      finishChecks: [
+        for (final c in ((j['finishChecks'] as List?) ?? const []).cast<Map>())
+          FinishCheck((c['ms'] as num).toInt(), c['ok'] == true),
+      ],
+      extraFinishTaps: optInt('extraFinishTaps') ?? 0,
       resumes: optInt('resumes') ?? 0,
       gaveUpMs: optInt('gaveUpMs'),
       deal: ((j['deal'] as List?) ?? const []).map((e) => '$e').toList(),

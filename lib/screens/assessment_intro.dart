@@ -16,7 +16,7 @@ class AssessmentIntro extends StatefulWidget {
   const AssessmentIntro({
     super.key,
     required this.onStart,
-    this.autoStart = const Duration(seconds: 12),
+    this.autoStart = const Duration(seconds: 20),
   });
 
   @override
@@ -47,9 +47,13 @@ class _AssessmentIntroState extends State<AssessmentIntro>
   }
 
   static const _he = 'לפנייך משטח. עלייך לגרור את החלקים ולמלא אותו.\n'
-      'עלייך לשמור על חוק הצבעים: מחברים צבע לצבע.';
+      'עלייך לשמור על חוק הצבעים: מחברים צבע לצבע.\n\n'
+      'המטרה: להשלים את הלוח כמה שיותר מהר, '
+      'ועם כמה שפחות הרמות והחלפות של חלקים.';
   static const _en = 'In front of you is a board. Drag the pieces to fill it.\n'
-      'Keep the color rule: join color to color.';
+      'Keep the color rule: join color to color.\n\n'
+      'Your goal: complete the board as fast as you can, with as few '
+      'pick-ups and switches of pieces as possible.';
 
   // Left piece: right edge blue. Right piece: left edge blue (correct)
   // or yellow (wrong).
@@ -103,11 +107,10 @@ class _AssessmentIntroState extends State<AssessmentIntro>
                   flex: 5,
                   child: Directionality(
                     textDirection: he ? TextDirection.rtl : TextDirection.ltr,
-                    child: Column(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
+                    child: Center(
+                      // Small screens: the text scrolls instead of overflowing.
+                      child: SingleChildScrollView(
+                        child: Text(
                           he ? _he : _en,
                           key: const ValueKey('intro_text'),
                           style: TextStyle(
@@ -117,7 +120,7 @@ class _AssessmentIntroState extends State<AssessmentIntro>
                             height: 1.45,
                           ),
                         ),
-                      ],
+                      ),
                     ),
                   ),
                 ),

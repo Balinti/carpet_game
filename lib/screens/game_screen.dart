@@ -549,7 +549,8 @@ class _GameScreenState extends State<GameScreen>
                         });
                         _gameState.confirmFinished();
                       }
-                    : null,
+                    // Grey: does nothing, but taps are counted.
+                    : _gameState.extraFinishTap,
                 child: SizedBox(
                   width: size,
                   height: size,

@@ -132,6 +132,12 @@ class GameState extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// "I finished" tapped while it is grey (nothing to check).
+  void extraFinishTap() {
+    recorder?.onExtraFinishTap();
+    _track('extraFinish');
+  }
+
   /// Pieces shown in red after a wrong "I finished"; they then go back to
   /// the Builder (Edoe: throw the wrong piece down instead of blinking).
   Set<String> _rejected = {};

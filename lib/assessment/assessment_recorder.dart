@@ -42,8 +42,14 @@ class AssessmentRecorder {
       ..replacements = m.replacements
       ..mismatchesWhenFirstFull = m.mismatchesWhenFirstFull
       ..wrongFinishChecks = m.wrongFinishChecks
+      ..picks = m.picks
+      ..abandoned = m.abandonedPicks
+      ..extraFinishTaps = m.extraFinishTaps
+      ..lastActionMs = elapsedMs
       ..resumes = m.resumes + 1
       ..gaveUpMs = m.gaveUpMs;
+    r.pickDelays.addAll(m.pickDelaysMs);
+    r.finishChecks.addAll(m.finishChecks);
     r.deal.addAll(m.deal);
     r.moveLog.addAll(m.moves);
     r.placements.addAll(m.placementTimestampsMs);
@@ -56,6 +62,7 @@ class AssessmentRecorder {
   void _touch() {
     final r = _round!;
     r.firstInteractionMs ??= _ms();
+    r.lastActionMs = _ms();
   }
 
   /// A tray piece was picked (tap-selected or drag started).
@@ -63,8 +70,13 @@ class AssessmentRecorder {
   void onPick(String tileId) {
     final r = _round;
     if (r == null || r.solvedMs != null) return;
-    _touch();
     if (r.pendingPickId == tileId) return;
+    // Reading the help is not thinking about a piece.
+    if (!r.skipNextDelay) r.pickDelays.add(_ms() - r.lastActionMs);
+    r.skipNextDelay = false;
+    r.picks++;
+    if (r.pendingPickId != null) r.abandoned++;
+    _touch();
     r.pendingPickId = tileId;
     r.pendingPickMs = _ms();
   }
@@ -73,6 +85,8 @@ class AssessmentRecorder {
   void onPickCancelled(String tileId) {
     final r = _round;
     if (r == null || r.pendingPickId != tileId) return;
+    r.abandoned++;
+    _touch();
     r.pendingPickId = null;
     r.pendingPickMs = null;
   }
@@ -116,6 +130,7 @@ class AssessmentRecorder {
     final r = _round;
     if (r == null || r.solvedMs != null) return;
     r.help++;
+    r.skipNextDelay = true;
   }
 
   /// A piece already on the board was swapped / moved.
@@ -166,7 +181,16 @@ class AssessmentRecorder {
   void onFinishCheck({required bool correct}) {
     final r = _round;
     if (r == null || r.solvedMs != null) return;
+    r.finishChecks.add(FinishCheck(_ms() - r.lastActionMs, correct));
     if (!correct) r.wrongFinishChecks++;
+    _touch();
+  }
+
+  /// "I finished" tapped while the board had nothing to check.
+  void onExtraFinishTap() {
+    final r = _round;
+    if (r == null || r.solvedMs != null) return;
+    r.extraFinishTaps++;
   }
 
   /// Snapshot of the current round so far (null when no round is running).
@@ -204,6 +228,13 @@ class _RoundBuilder {
   int wrongFinishChecks = 0;
   int resumes = 0;
   int? gaveUpMs;
+  int picks = 0;
+  int abandoned = 0;
+  int extraFinishTaps = 0;
+  int lastActionMs = 0;
+  bool skipNextDelay = false;
+  final List<int> pickDelays = [];
+  final List<FinishCheck> finishChecks = [];
   final List<String> deal = [];
   final List<Map<String, dynamic>> moveLog = [];
   final List<int> placements = [];
@@ -233,6 +264,11 @@ class _RoundBuilder {
         mismatchesWhenFirstFull: mismatchesWhenFirstFull,
         minRotations: minRotations,
         wrongFinishChecks: wrongFinishChecks,
+        pickDelays: List.unmodifiable(pickDelays),
+        picks: picks,
+        abandonedPicks: abandoned,
+        finishChecks: List.unmodifiable(finishChecks),
+        extraFinishTaps: extraFinishTaps,
         resumes: resumes,
         gaveUpMs: gaveUpMs,
         deal: List.unmodifiable(deal),

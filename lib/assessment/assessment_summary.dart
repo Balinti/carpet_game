@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../l10n/app_localizations.dart';
 import '../widgets/visual_style.dart';
+import 'assessment_insights.dart';
 import 'assessment_models.dart';
 import 'assessment_report.dart';
 
@@ -139,6 +140,8 @@ class AssessmentSummary extends StatelessWidget {
                   card(i, result.rounds[i]),
               ],
             ),
+            const SizedBox(height: 16),
+            InsightsPanel(result: result),
             const SizedBox(height: 12),
             TextButton.icon(
               key: const ValueKey('summary_details'),
@@ -153,6 +156,71 @@ class AssessmentSummary extends StatelessWidget {
               label: Text(t('לפירוט המלא', 'Full details'),
                   style: TextStyle(color: st.onTray.withOpacity(0.8))),
             ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// "How you worked": a few sentences (see AssessmentInsights).
+class InsightsPanel extends StatelessWidget {
+  final AssessmentResult result;
+  final bool professional;
+  const InsightsPanel(
+      {super.key, required this.result, this.professional = false});
+
+  @override
+  Widget build(BuildContext context) {
+    final st = VisualStyle.current.isClassic
+        ? VisualStyle.soft3d
+        : VisualStyle.current;
+    final he = AppLocalizations.of(context).language == AppLanguage.hebrew;
+    final lines = AssessmentInsights.of(result)
+        .sentences(he: he, professional: professional);
+    if (lines.isEmpty) return const SizedBox.shrink();
+    return Directionality(
+      textDirection: he ? TextDirection.rtl : TextDirection.ltr,
+      child: Container(
+        key: const ValueKey('insights'),
+        constraints: const BoxConstraints(maxWidth: 680),
+        padding: const EdgeInsets.all(14),
+        decoration: BoxDecoration(
+          color: st.trayCard,
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(color: st.boardFrame.withOpacity(0.4), width: 1.5),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(
+                professional
+                    ? (he ? 'סגנון עבודה' : 'Working style')
+                    : (he ? 'איך עבדת' : 'How you worked'),
+                style: TextStyle(
+                    color: st.onTray,
+                    fontSize: 17,
+                    fontWeight: FontWeight.w800)),
+            for (final l in lines)
+              Padding(
+                padding: const EdgeInsets.only(top: 6),
+                child: Text('• $l',
+                    style: TextStyle(
+                        color: st.onTray.withOpacity(0.9),
+                        fontSize: 15,
+                        height: 1.35)),
+              ),
+            if (professional)
+              Padding(
+                padding: const EdgeInsets.only(top: 8),
+                child: Text(
+                    he
+                        ? 'תצפיות מהמשחק בלבד, לא אבחון. הספים עדיין לא נבדקו מול קבוצת נבדקים.'
+                        : 'Observations from the game only, not a diagnosis. The limits have not been checked against a group of players yet.',
+                    style: TextStyle(
+                        color: st.onTray.withOpacity(0.6), fontSize: 12)),
+              ),
           ],
         ),
       ),

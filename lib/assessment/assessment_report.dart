@@ -6,6 +6,7 @@ import '../l10n/app_localizations.dart';
 import '../widgets/visual_style.dart';
 import '../admin/replay_screen.dart';
 import 'assessment_models.dart';
+import 'assessment_summary.dart';
 
 /// Performance report for one finished assessment: a metrics row per round
 /// plus two graphs (time per round, seconds before each piece).
@@ -13,7 +14,11 @@ import 'assessment_models.dart';
 class AssessmentReport extends StatelessWidget {
   final AssessmentResult result;
 
-  const AssessmentReport({super.key, required this.result});
+  /// Coach wording in the sentences (admin dashboard).
+  final bool professional;
+
+  const AssessmentReport(
+      {super.key, required this.result, this.professional = false});
 
   static String formatDuration(int? ms) {
     if (ms == null) return '–';
@@ -40,19 +45,29 @@ class AssessmentReport extends StatelessWidget {
         t('סיבובים (שלך / מינימום)', 'rotations (yours / fewest)')
       ),
       (Icons.undo, t('החזרות לבונה', 'back to Builder')),
+      (Icons.swap_horiz, t('החלפות וחרטות', 'switches and take-backs')),
       (Icons.help_outline, t('פתיחות עזרה', 'help opened')),
     ];
     // Short screens (phones): scroll, charts keep a fixed height.
     return LayoutBuilder(builder: (context, box) {
       // Upright phone: the three charts go under each other.
       final narrow = box.maxWidth < 600;
-      final tight = narrow || box.maxHeight < 300 + 48.0 * result.rounds.length;
+      final behavior = result.rounds.where((r) => r.hasBehavior).toList();
+      final tight = narrow ||
+          behavior.isNotEmpty ||
+          box.maxHeight < 300 + 48.0 * result.rounds.length;
       Widget charts(Widget c) => tight
           ? SizedBox(height: narrow ? 3 * 220 + 20 : 230, child: c)
           : Expanded(child: c);
       final col = Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
+          Padding(
+            padding: const EdgeInsets.only(bottom: 10),
+            child: Center(
+                child:
+                    InsightsPanel(result: result, professional: professional)),
+          ),
           // What each icon in the rows means.
           Padding(
             padding: const EdgeInsets.only(bottom: 6, left: 4, right: 4),
@@ -136,6 +151,69 @@ class AssessmentReport extends StatelessWidget {
               ],
             ),
           ),
+          if (behavior.isNotEmpty) ...[
+            const SizedBox(height: 10),
+            SizedBox(
+              height: narrow ? 3 * 230 + 20 : 240,
+              child: Flex(
+                direction: narrow ? Axis.vertical : Axis.horizontal,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Expanded(
+                    flex: 4,
+                    child: _panel(
+                      st,
+                      Icons.touch_app_outlined,
+                      t('מהירות בחירת חלק', 'How fast each piece was picked'),
+                      t('כל נקודה = שניות מהפעולה הקודמת ועד הרמת החלק. נקודות נמוכות = בחירה מהירה.',
+                          'Each dot = seconds from the previous action to lifting the piece. Low dots = fast picking.'),
+                      CustomPaint(
+                        key: const ValueKey('report_pick_line'),
+                        painter: _PieceTimesPainter(result.rounds, st, series: [
+                          for (final r in result.rounds) r.pickDelaysMs
+                        ]),
+                        size: Size.infinite,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 10, height: 10),
+                  Expanded(
+                    flex: 2,
+                    child: _panel(
+                      st,
+                      Icons.swap_horiz,
+                      t('הרמות מול מינימום', 'Pick-ups vs fewest'),
+                      t('עמודה מלאה = כמה חלקים הורמו. עמודה שקופה = המינימום (חלק לכל משבצת).',
+                          'Solid bar = pieces picked up. Faint bar = the fewest possible (one per square).'),
+                      CustomPaint(
+                        key: const ValueKey('report_pick_bars'),
+                        painter: _RotationBarsPainter(result.rounds, st,
+                            value: (r) => r.picks,
+                            fewest: (r) => r.hasBehavior ? r.cells : null),
+                        size: Size.infinite,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 10, height: 10),
+                  Expanded(
+                    flex: 2,
+                    child: _panel(
+                      st,
+                      Icons.check_circle_outline,
+                      t('לחיצה על "סיימתי"', 'Pressing "I finished"'),
+                      t('שניות מהפעולה האחרונה ועד הלחיצה. ירוק ✓ = הלוח נכון, אדום ✗ = עם טעות.',
+                          'Seconds from the last action to the press. Green ✓ = right, red ✗ = with a mistake.'),
+                      CustomPaint(
+                        key: const ValueKey('report_finish_bars'),
+                        painter: _FinishBarsPainter(result.rounds, st),
+                        size: Size.infinite,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
         ],
       );
       return tight ? SingleChildScrollView(child: col) : col;
@@ -188,13 +266,16 @@ class AssessmentReport extends StatelessWidget {
                   color: st.onTray.withOpacity(0.75), size: narrow ? 15 : 20),
               SizedBox(width: narrow ? 2 : 6),
               Flexible(
-                child: Text(
-                  value,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    color: st.onTray,
-                    fontSize: narrow ? 13 : 17,
-                    fontWeight: FontWeight.bold,
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text(
+                    value,
+                    textDirection: TextDirection.ltr,
+                    style: TextStyle(
+                      color: st.onTray,
+                      fontSize: narrow ? 13 : 17,
+                      fontWeight: FontWeight.bold,
+                    ),
                   ),
                 ),
               ),
@@ -231,6 +312,7 @@ class AssessmentReport extends StatelessWidget {
                   ? '${r.rotations}'
                   : '${r.rotations} / ${r.minRotations}'),
           cell(Icons.undo, '${r.backToBuilder}'),
+          cell(Icons.swap_horiz, r.hasBehavior ? '${r.switches}' : '–'),
           cell(Icons.help_outline, '${r.helpOpens}'),
         ],
       ),
@@ -299,7 +381,13 @@ class _RoundBarsPainter extends CustomPainter {
 class _RotationBarsPainter extends CustomPainter {
   final List<RoundMetrics> rounds;
   final VisualStyle st;
-  _RotationBarsPainter(this.rounds, this.st);
+  final int Function(RoundMetrics) value;
+  final int? Function(RoundMetrics) fewest;
+  _RotationBarsPainter(this.rounds, this.st,
+      {this.value = _rotations, this.fewest = _minRotations});
+
+  static int _rotations(RoundMetrics r) => r.rotations;
+  static int? _minRotations(RoundMetrics r) => r.minRotations;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -307,7 +395,7 @@ class _RotationBarsPainter extends CustomPainter {
     const top = 18.0, bottom = 20.0;
     final h = size.height - top - bottom;
     final maxV = rounds
-        .map((r) => math.max(r.rotations, r.minRotations ?? 0))
+        .map((r) => math.max(value(r), fewest(r) ?? 0))
         .fold<int>(1, (a, b) => math.max(a, b));
     final slot = size.width / rounds.length;
     final barW = math.min(slot * 0.32, 26.0);
@@ -330,10 +418,10 @@ class _RotationBarsPainter extends CustomPainter {
       final r = rounds[i];
       final c = AssessmentReport.roundColor(st, i);
       final x0 = slot * i + slot / 2 - barW - 2;
-      bar(x0, r.rotations, c, '${r.rotations}');
-      if (r.minRotations != null) {
-        bar(x0 + barW + 4, r.minRotations!, c.withOpacity(0.35),
-            '${r.minRotations}');
+      bar(x0, value(r), c, '${value(r)}');
+      final least = fewest(r);
+      if (least != null) {
+        bar(x0 + barW + 4, least, c.withOpacity(0.35), '$least');
       }
       final l = _label(r.label, st.onTray.withOpacity(0.8), 11);
       l.paint(canvas,
@@ -357,7 +445,10 @@ class _RotationBarsPainter extends CustomPainter {
 class _PieceTimesPainter extends CustomPainter {
   final List<RoundMetrics> rounds;
   final VisualStyle st;
-  _PieceTimesPainter(this.rounds, this.st);
+
+  /// Values to draw per round (default: wait before each placement).
+  final List<List<int>>? series;
+  _PieceTimesPainter(this.rounds, this.st, {this.series});
 
   /// Per round: wait before each placement (first one from round start).
   static List<List<int>> gaps(List<RoundMetrics> rounds) => [
@@ -371,7 +462,7 @@ class _PieceTimesPainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
-    final all = gaps(rounds);
+    final all = series ?? gaps(rounds);
     final n = all.fold<int>(0, (s, g) => s + g.length);
     if (n == 0) return;
     const left = 30.0, bottom = 6.0, top = 4.0;
@@ -442,11 +533,70 @@ class _PieceTimesPainter extends CustomPainter {
   bool shouldRepaint(covariant _PieceTimesPainter old) => old.rounds != rounds;
 }
 
+/// One bar per press of "I finished": seconds since the last action.
+class _FinishBarsPainter extends CustomPainter {
+  final List<RoundMetrics> rounds;
+  final VisualStyle st;
+  _FinishBarsPainter(this.rounds, this.st);
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final all = [
+      for (final r in rounds)
+        for (final c in r.finishChecks) (r, c),
+    ];
+    if (all.isEmpty) return;
+    const top = 18.0, bottom = 34.0;
+    final h = size.height - top - bottom;
+    final maxMs = all.fold<int>(1000, (a, e) => math.max(a, e.$2.delayMs));
+    final slot = size.width / all.length;
+    final barW = math.min(slot * 0.6, 34.0);
+    final roomy = slot >= 30;
+    for (var i = 0; i < all.length; i++) {
+      final (r, c) = all[i];
+      final color = c.ok ? Colors.greenAccent : Colors.redAccent;
+      final bh = math.max(2.0, h * c.delayMs / maxMs);
+      final cx = slot * i + slot / 2;
+      canvas.drawRRect(
+        RRect.fromRectAndCorners(
+          Rect.fromLTWH(cx - barW / 2, top + h - bh, barW, bh),
+          topLeft: const Radius.circular(5),
+          topRight: const Radius.circular(5),
+        ),
+        Paint()..color = color,
+      );
+      final mark = _label(c.ok ? '✓' : '✗', color, 12);
+      mark.paint(canvas, Offset(cx - mark.width / 2, top + h + 1));
+      if (!roomy) continue;
+      final v =
+          _label(AssessmentReport.formatDuration(c.delayMs), st.onTray, 11);
+      if (v.width <= slot) {
+        v.paint(canvas, Offset(cx - v.width / 2, top + h - bh - v.height - 2));
+      }
+      final l = _label(r.label, st.onTray.withOpacity(0.8), 10);
+      if (l.width > slot) continue;
+      l.paint(canvas, Offset(cx - l.width / 2, size.height - l.height));
+    }
+    canvas.drawLine(
+      Offset(0, top + h),
+      Offset(size.width, top + h),
+      Paint()
+        ..color = st.onTray.withOpacity(0.3)
+        ..strokeWidth = 1,
+    );
+  }
+
+  @override
+  bool shouldRepaint(covariant _FinishBarsPainter old) => old.rounds != rounds;
+}
+
 /// Full-screen report with a back button (admin dashboard).
 class AssessmentReportScreen extends StatelessWidget {
   final AssessmentResult result;
   final String? title;
-  const AssessmentReportScreen({super.key, required this.result, this.title});
+  final bool professional;
+  const AssessmentReportScreen(
+      {super.key, required this.result, this.title, this.professional = false});
 
   @override
   Widget build(BuildContext context) {
@@ -505,7 +655,9 @@ class AssessmentReportScreen extends StatelessWidget {
                             Text(r.label, style: TextStyle(color: st.onTray)),
                       ),
                 ]),
-                Expanded(child: AssessmentReport(result: result)),
+                Expanded(
+                    child: AssessmentReport(
+                        result: result, professional: professional)),
               ],
             ),
           ),
