@@ -1,6 +1,7 @@
-// Debug entry point: the bot builds Shemer's 6×6 challenge with 7 diamonds
-// (3 "full color" diamonds around a one-color piece, 4 diamonds of 4 large
-// triangles around a corner where 4 pieces meet).
+// Debug entry point: the bot builds Shemer's 6×6 challenge with 7 diamonds:
+// 4 "full color" diamonds (a one-color piece with 4 triangles around it),
+// packed around one 4-color piece as in Shemer's photo, and 3 diamonds of
+// 4 large triangles around a corner where 4 pieces meet.
 //   flutter run -t lib/debug_diamonds_main.dart
 //
 // The board was found by a search over all 36 pieces (edges must match,
@@ -22,21 +23,49 @@ import 'widgets/visual_style.dart';
 
 /// (row, col, piece index in buildTileCodes, clockwise turns), row order.
 const _moves = [
-  (0, 0, 8, 1), (0, 1, 15, 1), (0, 2, 22, 1), (0, 3, 26, 0), (0, 4, 18, 1),
-  (0, 5, 35, 0), (1, 0, 1, 3), (1, 1, 13, 1), (1, 2, 28, 0), (1, 3, 19, 0),
-  (1, 4, 11, 2), (1, 5, 12, 3), (2, 0, 17, 1), (2, 1, 5, 1), (2, 2, 6, 3),
-  (2, 3, 7, 0), (2, 4, 16, 3), (2, 5, 9, 3), (3, 0, 3, 0), (3, 1, 29, 2),
-  (3, 2, 34, 2), (3, 3, 2, 3), (3, 4, 27, 1), (3, 5, 30, 2), (4, 0, 24, 3),
-  (4, 1, 32, 3), (4, 2, 14, 0), (4, 3, 10, 0), (4, 4, 4, 2), (4, 5, 25, 3),
-  (5, 0, 31, 2), (5, 1, 21, 2), (5, 2, 20, 3), (5, 3, 0, 0), (5, 4, 33, 0),
-  (5, 5, 23, 0),
+  (0, 0, 22, 0),
+  (0, 1, 17, 0),
+  (0, 2, 21, 1),
+  (0, 3, 0, 0),
+  (0, 4, 16, 0),
+  (0, 5, 34, 1),
+  (1, 0, 32, 0),
+  (1, 1, 29, 3),
+  (1, 2, 14, 0),
+  (1, 3, 33, 0),
+  (1, 4, 1, 0),
+  (1, 5, 13, 0),
+  (2, 0, 5, 3),
+  (2, 1, 6, 0),
+  (2, 2, 19, 0),
+  (2, 3, 26, 0),
+  (2, 4, 15, 3),
+  (2, 5, 8, 0),
+  (3, 0, 25, 3),
+  (3, 1, 24, 0),
+  (3, 2, 7, 0),
+  (3, 3, 2, 2),
+  (3, 4, 10, 0),
+  (3, 5, 4, 2),
+  (4, 0, 11, 3),
+  (4, 1, 18, 2),
+  (4, 2, 35, 3),
+  (4, 3, 28, 0),
+  (4, 4, 9, 1),
+  (4, 5, 12, 0),
+  (5, 0, 20, 0),
+  (5, 1, 27, 1),
+  (5, 2, 30, 2),
+  (5, 3, 3, 1),
+  (5, 4, 31, 0),
+  (5, 5, 23, 2),
 ];
 
 /// Full-color diamonds: centered on these pieces (row, col).
-const _full = [(1, 2), (2, 3), (4, 3)];
+const _full = [(2, 3), (3, 2), (3, 4), (4, 3)];
 
 /// Four-large-triangle diamonds: centered on these grid corners.
-const _corners = [(1, 1), (1, 4), (3, 5), (5, 1)];
+const _corners = [(2, 5), (4, 1), (5, 2)];
 
 void main() => runApp(const _App());
 
@@ -79,8 +108,8 @@ class _DiamondBotState extends State<_DiamondBot> {
     for (var i = 0; i < CarpetTile.buildTileCodes.length; i++)
       CarpetTile.fromCode('build_$i', CarpetTile.buildTileCodes[i]),
   ];
-  late final GameState _game = GameState.newPractice(6,
-      deal: List.of(_pieces)..shuffle(math.Random(7)));
+  late final GameState _game =
+      GameState.newPractice(6, deal: List.of(_pieces)..shuffle(math.Random(7)));
   BotPlayer? _bot;
   Timer? _timer;
   bool _done = false;
@@ -202,8 +231,9 @@ class _DiamondsShown extends StatelessWidget {
                 );
               }),
               const SizedBox(height: 20),
-              _legend('1-3', 'צבע מלא: חלק בצבע אחד, ומסביבו 4 משולשים באותו צבע'),
-              _legend('4-7', 'ארבעה משולשים גדולים שנפגשים בפינה'),
+              _legend(
+                  '1-4', 'צבע מלא: חלק בצבע אחד, ומסביבו 4 משולשים באותו צבע'),
+              _legend('5-7', 'ארבעה משולשים גדולים שנפגשים בפינה'),
             ],
           ),
         ),
