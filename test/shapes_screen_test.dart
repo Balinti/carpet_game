@@ -14,11 +14,14 @@ void main() {
       CarpetTile.fromCode('build_$i', CarpetTile.buildTileCodes[i]),
   ];
 
-  Future<GameState> open(WidgetTester tester, ShapeGoal goal) async {
+  Future<GameState> open(WidgetTester tester, ShapeGoal goal,
+      {int? exercise}) async {
     tester.view.physicalSize = const Size(800, 1600);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
-    final game = GameState.newPractice(3, deal: List.of(pieces));
+    final game = GameState.newPractice(
+        exercise != null ? shapeExercises[exercise].size : 3,
+        deal: List.of(pieces));
     await tester.pumpWidget(MaterialApp(
       locale: AppLanguage.hebrew.locale,
       supportedLocales: AppLanguage.values.map((l) => l.locale),
@@ -28,7 +31,9 @@ void main() {
         GlobalWidgetsLocalizations.delegate,
         GlobalCupertinoLocalizations.delegate,
       ],
-      home: ShapeChallengeScreen(goal: goal, size: 3, game: game),
+      home: exercise != null
+          ? ShapeChallengeScreen.exercise(exercise, game: game)
+          : ShapeChallengeScreen(goal: goal, size: 3, game: game),
     ));
     await tester.pump(const Duration(milliseconds: 100));
     return game;
@@ -118,5 +123,73 @@ void main() {
     await tester.pump(const Duration(milliseconds: 600));
     expect(find.text('כל הכבוד!'), findsNothing);
     expect(find.text('הלוח נכון, אבל אין בו משולש צדדי'), findsOneWidget);
+  });
+
+  /// Places pieces by their TRBL codes (rows of codes), any free piece.
+  Future<void> fillCodes(
+      WidgetTester tester, GameState game, List<String> rows) async {
+    final used = <String>{};
+    for (var r = 0; r < rows.length; r++) {
+      for (final (c, code) in rows[r].split(' ').indexed) {
+        CarpetTile? hit;
+        for (final p in pieces.where((p) => !used.contains(p.id))) {
+          var t = p;
+          for (var k = 0; k < 4 && hit == null; k++) {
+            if (GameState.orient(t) == code) hit = t;
+            t = t.rotateClockwise();
+          }
+          if (hit != null) break;
+        }
+        used.add(hit!.id);
+        expect(game.placeTileAt(hit, BoardPosition(r, c)), isTrue);
+      }
+    }
+    await tester.pump();
+    expect(game.isSolved, isTrue);
+  }
+
+  testWidgets('exercise 2: 3x3 with 2 rhombi clears and opens exercise 3',
+      (tester) async {
+    final game = await open(tester, ShapeGoal.rhombus, exercise: 1);
+    expect(find.text('תרגיל 2 · ממלאים לוח 3×3 שיש בו 2 מעוינים'),
+        findsOneWidget);
+    await fillCodes(tester, game, ['rggb brgg byrr', 'ggbb gyyg rgyy', 'bggr yybg ybry']);
+    game.confirmFinished();
+    await tester.pump(const Duration(milliseconds: 1000));
+    await tester.pump(const Duration(milliseconds: 600));
+    expect(find.text('כל הכבוד!'), findsOneWidget);
+    expect(find.text('בנית 2 מעוינים'), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('shape_next')));
+    await tester.pump(const Duration(milliseconds: 600));
+    await tester.pump(const Duration(milliseconds: 600));
+    expect(find.text('תרגיל 3 · ממלאים לוח 4×4 שיש בו 3 מעוינים'),
+        findsOneWidget);
+  });
+
+  testWidgets('exercise 2 with only 1 rhombus says 1 of 2', (tester) async {
+    final game = await open(tester, ShapeGoal.rhombus, exercise: 1);
+    await fillCodes(tester, game, ['ggrb gbyg ygbb', 'rybg yyyy brgy', 'brgr ybbr gygb']);
+    game.confirmFinished();
+    await tester.pump(const Duration(milliseconds: 1000));
+    await tester.pump(const Duration(milliseconds: 600));
+    expect(find.text('כל הכבוד!'), findsNothing);
+    expect(find.text('תרגיל 2 · הלוח נכון, אבל יש בו 1 מעוינים מתוך 2'),
+        findsOneWidget);
+  });
+
+  testWidgets('exercise 4: 4x4 with 4 rhombi clears (last exercise)',
+      (tester) async {
+    final game = await open(tester, ShapeGoal.rhombus, exercise: 3);
+    await fillCodes(tester, game, [
+      'gyyr bgyy ygbg brgg',
+      'yybr ybry bbbb gryb',
+      'bryb rrrr bggr yrgg',
+      'ybrg rbyb ggbb gbyg',
+    ]);
+    game.confirmFinished();
+    await tester.pump(const Duration(milliseconds: 1000));
+    await tester.pump(const Duration(milliseconds: 600));
+    expect(find.text('בנית 4 מעוינים'), findsOneWidget);
+    expect(find.byKey(const ValueKey('shape_next')), findsNothing);
   });
 }

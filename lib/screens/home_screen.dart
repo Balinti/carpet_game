@@ -86,6 +86,7 @@ class _S {
   String get levels => _t('Level path', 'Ruta de niveles', 'מסלול שלבים');
   String get levelsSub => _t('12 levels, from 2×2 up to 6×6',
       '12 niveles, de 2×2 a 6×6', '12 שלבים, מ-2×2 ועד 6×6');
+  String get exercise => _t('Exercise', 'Ejercicio', 'תרגיל');
   String get shapeSection => _t('Shapes', 'Formas', 'צורות');
   String get shapeSectionSub => _t(
       'Full board + the shape · 3×3 first, then bigger',
@@ -235,6 +236,8 @@ class _HomeScreenState extends State<HomeScreen>
                             _SectionTitle(s.shapeSection, s.shapeSectionSub),
                             const SizedBox(height: 12),
                             _shapeGrid(s),
+                            const SizedBox(height: 14),
+                            _exerciseGrid(s),
                             const SizedBox(height: 30),
                             _SectionTitle(s.paths, null),
                             const SizedBox(height: 12),
@@ -329,6 +332,61 @@ class _HomeScreenState extends State<HomeScreen>
                               color: Colors.white,
                               fontSize: 17,
                               fontWeight: FontWeight.w800)),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+        ],
+      );
+    });
+  }
+
+  /// Shemer's numbered exercises (shapes_screen.dart).
+  Widget _exerciseGrid(_S s) {
+    return LayoutBuilder(builder: (context, c) {
+      const gap = 10.0;
+      final perRow = c.maxWidth >= 420 ? 4 : 2;
+      final w = (c.maxWidth - gap * (perRow - 1)) / perRow;
+      return Wrap(
+        alignment: WrapAlignment.center,
+        spacing: gap,
+        runSpacing: gap,
+        children: [
+          for (final (i, e) in shapeExercises.indexed)
+            SizedBox(
+              width: w,
+              height: 96,
+              child: _Pressable(
+                key: ValueKey('exercise_$i'),
+                onTap: () => _push((_) => ShapeChallengeScreen.exercise(i)),
+                child: Container(
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(20),
+                    gradient: LinearGradient(
+                      begin: Alignment.topLeft,
+                      end: Alignment.bottomRight,
+                      colors: _sizeColors[e.size]!,
+                    ),
+                    border: Border.all(color: Colors.white.withOpacity(0.35)),
+                  ),
+                  padding: const EdgeInsets.symmetric(horizontal: 8),
+                  child: Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      Text('${s.exercise} ${i + 1}',
+                          style: const TextStyle(
+                              color: Colors.white,
+                              fontSize: 19,
+                              fontWeight: FontWeight.w900)),
+                      const SizedBox(height: 4),
+                      Text(
+                          '${e.size}×${e.size} · ${shapeCount(s.lang, e.goal, e.count)}',
+                          textAlign: TextAlign.center,
+                          style: const TextStyle(
+                              color: Colors.white,
+                              fontSize: 14,
+                              fontWeight: FontWeight.w700)),
                     ],
                   ),
                 ),

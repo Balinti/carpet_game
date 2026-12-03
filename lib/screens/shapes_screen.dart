@@ -13,17 +13,20 @@ import 'game_screen.dart';
 /// one shape somewhere on it, first on 3×3, then on bigger boards. The game recognizes it wherever it is,
 /// turned or mirrored (see game/color_shapes.dart).
 enum ShapeGoal {
-  rhombus('Rhombus', 'Rombo', 'מעוין',
+  rhombus('Rhombus', 'Rombo', 'מעוין', 'מעוינים',
       {ColorShape.fullRhombus, ColorShape.triangleRhombus},
       ColorShape.fullRhombus),
-  rectangle('Rectangle', 'Rectángulo', 'מלבן', {ColorShape.rectangle},
+  rectangle('Rectangle', 'Rectángulo', 'מלבן', 'מלבנים',
+      {ColorShape.rectangle},
       ColorShape.rectangle),
-  cornerTriangle('Corner triangle', 'Triángulo de esquina', 'משולש פינתי',
+  cornerTriangle(
+      'Corner triangle', 'Triángulo de esquina', 'משולש פינתי', 'משולשים פינתיים',
       {ColorShape.cornerTriangle}, ColorShape.cornerTriangle),
-  sideTriangle('Side triangle', 'Triángulo lateral', 'משולש צדדי',
+  sideTriangle(
+      'Side triangle', 'Triángulo lateral', 'משולש צדדי', 'משולשים צדדיים',
       {ColorShape.sideTriangle}, ColorShape.sideTriangle);
 
-  final String en, es, he;
+  final String en, es, he, hePlural;
 
   /// Any of these counts as the goal.
   final Set<ColorShape> accepts;
@@ -31,7 +34,8 @@ enum ShapeGoal {
   /// Drawn on the card and above the board.
   final ColorShape picture;
 
-  const ShapeGoal(this.en, this.es, this.he, this.accepts, this.picture);
+  const ShapeGoal(
+      this.en, this.es, this.he, this.hePlural, this.accepts, this.picture);
 
   String name(AppLanguage l) => switch (l) {
         AppLanguage.english => en,
@@ -46,6 +50,29 @@ enum ShapeGoal {
     ShapeGoal.sideTriangle: TileColor.red,
   };
 }
+
+/// Shemer's numbered exercises (3 Dec 2026): always a full board with every
+/// edge matching, plus this many rhombi ("ריבוע" = מעוין). A full 3×3 holds
+/// at most 2 rhombi, so 3 and 4 are on 4×4 (both checked by search).
+class ShapeExercise {
+  final int size;
+  final ShapeGoal goal;
+  final int count;
+  const ShapeExercise(this.size, this.goal, this.count);
+}
+
+const shapeExercises = [
+  ShapeExercise(3, ShapeGoal.rhombus, 1),
+  ShapeExercise(3, ShapeGoal.rhombus, 2),
+  ShapeExercise(4, ShapeGoal.rhombus, 3),
+  ShapeExercise(4, ShapeGoal.rhombus, 4),
+];
+
+/// "2 rhombi", "1 rhombus" (he / en / es).
+String shapeCount(AppLanguage l, ShapeGoal g, int n) => n == 1
+    ? _t(l, 'a ${g.en.toLowerCase()}', 'un ${g.es.toLowerCase()}', g.he)
+    : _t(l, '$n ${g.en.toLowerCase()}s', '$n ${g.es.toLowerCase()}s',
+        '$n ${g.hePlural}');
 
 String _t(AppLanguage l, String en, String es, String he) => switch (l) {
       AppLanguage.english => en,
@@ -181,10 +208,31 @@ class ShapeChallengeScreen extends StatefulWidget {
   final ShapeGoal goal;
   final int size;
 
+  /// How many of the shape the board needs.
+  final int count;
+
+  /// Index in [shapeExercises] when playing the numbered exercises; then
+  /// "next" opens the next exercise instead of the next size.
+  final int? exercise;
+
   /// Tests pass their own game; otherwise a fresh practice board.
   final GameState? game;
   const ShapeChallengeScreen(
-      {super.key, required this.goal, required this.size, this.game});
+      {super.key,
+      required this.goal,
+      required this.size,
+      this.count = 1,
+      this.exercise,
+      this.game});
+
+  ShapeChallengeScreen.exercise(int i, {Key? key, GameState? game})
+      : this(
+            key: key,
+            goal: shapeExercises[i].goal,
+            size: shapeExercises[i].size,
+            count: shapeExercises[i].count,
+            exercise: i,
+            game: game);
 
   @override
   State<ShapeChallengeScreen> createState() => _ShapeChallengeScreenState();
@@ -227,7 +275,7 @@ class _ShapeChallengeScreenState extends State<ShapeChallengeScreen> {
     if (_done) return;
     final board = Map.of(_game.board);
     final hits = _hits();
-    if (hits.isEmpty) return;
+    if (hits.length < widget.count) return;
     _done = true;
     _timer = Timer(const Duration(milliseconds: 900), () {
       if (!mounted) return;
@@ -235,7 +283,12 @@ class _ShapeChallengeScreenState extends State<ShapeChallengeScreen> {
         context,
         MaterialPageRoute(
           builder: (_) => _ShapeFound(
-              goal: widget.goal, size: widget.size, board: board, hits: hits),
+              goal: widget.goal,
+              size: widget.size,
+              count: widget.count,
+              exercise: widget.exercise,
+              board: board,
+              hits: hits),
         ),
       );
     });
@@ -252,7 +305,7 @@ class _ShapeChallengeScreenState extends State<ShapeChallengeScreen> {
       gameState: _game,
       showRestart: true,
       onSolved: _onSolved,
-      extraGoal: () => _hits().isNotEmpty,
+      extraGoal: () => _hits().length >= widget.count,
       onGoalMissed: () => setState(() => _missing = true),
       header: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
@@ -262,17 +315,28 @@ class _ShapeChallengeScreenState extends State<ShapeChallengeScreen> {
           const SizedBox(width: 12),
           Flexible(
             child: Text(
-              _missing
-                  ? _t(
-                      lang,
-                      'The board is right, but there is no ${g.en.toLowerCase()} on it',
-                      'El tablero está bien, pero no hay ${g.es.toLowerCase()}',
-                      'הלוח נכון, אבל אין בו ${g.he}')
-                  : _t(
-                      lang,
-                      'Fill the $n board with a ${g.en.toLowerCase()} in it',
-                      'Llena el tablero $n con un ${g.es.toLowerCase()}',
-                      'ממלאים לוח $n שיש בו ${g.he}'),
+              (widget.exercise == null
+                      ? ''
+                      : _t(lang, 'Exercise ${widget.exercise! + 1} · ',
+                          'Ejercicio ${widget.exercise! + 1} · ',
+                          'תרגיל ${widget.exercise! + 1} · ')) +
+                  (!_missing
+                      ? _t(
+                          lang,
+                          'Fill the $n board with ${shapeCount(lang, g, widget.count)} in it',
+                          'Llena el tablero $n con ${shapeCount(lang, g, widget.count)}',
+                          'ממלאים לוח $n שיש בו ${shapeCount(lang, g, widget.count)}')
+                      : widget.count == 1
+                          ? _t(
+                              lang,
+                              'The board is right, but there is no ${g.en.toLowerCase()} on it',
+                              'El tablero está bien, pero no hay ${g.es.toLowerCase()}',
+                              'הלוח נכון, אבל אין בו ${g.he}')
+                          : _t(
+                              lang,
+                              'The board is right, but it has ${_hits().length} of ${widget.count} ${g.en.toLowerCase()}s',
+                              'El tablero está bien, pero tiene ${_hits().length} de ${widget.count}',
+                              'הלוח נכון, אבל יש בו ${_hits().length} ${g.hePlural} מתוך ${widget.count}')),
               key: const ValueKey('shape_goal_text'),
               style: TextStyle(
                   color: _missing ? Colors.redAccent : Colors.white,
@@ -289,18 +353,25 @@ class _ShapeChallengeScreenState extends State<ShapeChallengeScreen> {
 class _ShapeFound extends StatelessWidget {
   final ShapeGoal goal;
   final int size;
+  final int count;
+  final int? exercise;
   final Map<BoardPosition, CarpetTile> board;
   final List<FoundShape> hits;
   const _ShapeFound(
       {required this.goal,
       required this.size,
+      required this.count,
+      required this.exercise,
       required this.board,
       required this.hits});
 
   @override
   Widget build(BuildContext context) {
     final lang = AppLocalizations.of(context).language;
-    final next = size < 6 ? size + 1 : null;
+    final ex = exercise;
+    final nextExercise =
+        ex != null && ex + 1 < shapeExercises.length ? ex + 1 : null;
+    final next = ex == null && size < 6 ? size + 1 : null;
     return Scaffold(
       backgroundColor: const Color(0xFF15172F),
       body: SafeArea(
@@ -315,9 +386,9 @@ class _ShapeFound extends StatelessWidget {
                       fontWeight: FontWeight.w900)),
               const SizedBox(height: 6),
               Text(
-                  _t(lang, 'You built a ${goal.en.toLowerCase()}',
-                      'Formaste un ${goal.es.toLowerCase()}',
-                      'בנית ${goal.he}'),
+                  _t(lang, 'You built ${shapeCount(lang, goal, count)}',
+                      'Formaste ${shapeCount(lang, goal, count)}',
+                      'בנית ${shapeCount(lang, goal, count)}'),
                   style: const TextStyle(color: Colors.white70, fontSize: 20)),
               const SizedBox(height: 20),
               LayoutBuilder(builder: (context, box) {
@@ -357,6 +428,23 @@ class _ShapeFound extends StatelessWidget {
                 );
               }),
               const SizedBox(height: 28),
+              if (nextExercise != null)
+                FilledButton(
+                  key: const ValueKey('shape_next'),
+                  style: FilledButton.styleFrom(
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 28, vertical: 14)),
+                  onPressed: () => Navigator.pushReplacement(
+                      context,
+                      MaterialPageRoute(
+                          builder: (_) =>
+                              ShapeChallengeScreen.exercise(nextExercise))),
+                  child: Text(
+                      _t(lang, 'Exercise ${nextExercise + 1}',
+                          'Ejercicio ${nextExercise + 1}',
+                          'תרגיל ${nextExercise + 1}'),
+                      style: const TextStyle(fontSize: 20)),
+                ),
               if (next != null)
                 FilledButton(
                   key: const ValueKey('shape_next'),
