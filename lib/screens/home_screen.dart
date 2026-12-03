@@ -18,6 +18,7 @@ import 'account_sheet.dart';
 import 'assessment_screen.dart';
 import 'bot_screen.dart';
 import 'results_screen.dart';
+import 'shapes_screen.dart';
 import 'game_screen.dart';
 
 /// Home screen: animated aurora background, glass cards, a glowing
@@ -85,6 +86,11 @@ class _S {
   String get levels => _t('Level path', 'Ruta de niveles', 'מסלול שלבים');
   String get levelsSub => _t('12 levels, from 2×2 up to 6×6',
       '12 niveles, de 2×2 a 6×6', '12 שלבים, מ-2×2 ועד 6×6');
+  String get shapeSection => _t('Shapes', 'Formas', 'צורות');
+  String get shapeSectionSub => _t(
+      'Build it anywhere · 3×3 first, then bigger',
+      'En cualquier lugar · primero 3×3, luego más grande',
+      'בכל מקום בלוח · קודם 3×3, אחר כך גדול יותר');
   String get shapes => _t('Shape path', 'Ruta de formas', 'מסלול צורות');
   String get shapesSub => _t(
       'Build 7 shapes while filling the board',
@@ -231,6 +237,10 @@ class _HomeScreenState extends State<HomeScreen>
                             const SizedBox(height: 12),
                             _practiceGrid(s),
                             const SizedBox(height: 30),
+                            _SectionTitle(s.shapeSection, s.shapeSectionSub),
+                            const SizedBox(height: 12),
+                            _shapeGrid(s),
+                            const SizedBox(height: 30),
                             _SectionTitle(s.paths, null),
                             const SizedBox(height: 12),
                             _PathCard(
@@ -297,6 +307,53 @@ class _HomeScreenState extends State<HomeScreen>
         ],
       ),
     );
+  }
+
+  Widget _shapeGrid(_S s) {
+    return LayoutBuilder(builder: (context, c) {
+      const gap = 10.0;
+      final perRow = c.maxWidth >= 420 ? 4 : 2;
+      final w = (c.maxWidth - gap * (perRow - 1)) / perRow;
+      return Wrap(
+        alignment: WrapAlignment.center,
+        spacing: gap,
+        runSpacing: gap,
+        children: [
+          for (final g in ShapeGoal.values)
+            SizedBox(
+              width: w,
+              height: 130,
+              child: _Pressable(
+                key: ValueKey('shape_${g.name}'),
+                onTap: () =>
+                    _push((_) => ShapeChallengeScreen(goal: g, size: 3)),
+                child: Container(
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(22),
+                    color: Colors.white.withOpacity(0.08),
+                    border: Border.all(color: Colors.white.withOpacity(0.25)),
+                  ),
+                  child: Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      ShapePicture(
+                          shape: g.picture,
+                          color: ShapeGoal.colors[g]!,
+                          size: 64),
+                      const SizedBox(height: 8),
+                      Text(g.name(s.lang),
+                          style: const TextStyle(
+                              color: Colors.white,
+                              fontSize: 17,
+                              fontWeight: FontWeight.w800)),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+        ],
+      );
+    });
   }
 
   Widget _practiceGrid(_S s) {

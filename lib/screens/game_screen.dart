@@ -42,6 +42,9 @@ class GameScreen extends StatefulWidget {
   /// these buttons replace back / help / stuck.
   final List<Widget>? spectatorTools;
 
+  /// Shown above the board (e.g. the goal of a shape challenge).
+  final Widget? header;
+
   const GameScreen({
     super.key,
     required this.mode,
@@ -52,6 +55,7 @@ class GameScreen extends StatefulWidget {
     this.resumeFrom,
     this.onGiveUp,
     this.spectatorTools,
+    this.header,
   });
 
   @override
@@ -426,6 +430,7 @@ class _GameScreenState extends State<GameScreen>
                       mainAxisAlignment: MainAxisAlignment.spaceEvenly,
                       children: icons,
                     ),
+                    if (widget.header != null) widget.header!,
                     Expanded(
                         flex: 5,
                         child:
@@ -446,8 +451,12 @@ class _GameScreenState extends State<GameScreen>
                     ),
                     Expanded(
                         flex: 3,
-                        child:
-                            AbsorbPointer(absorbing: watching, child: board)),
+                        child: Column(children: [
+                          if (widget.header != null) widget.header!,
+                          Expanded(
+                              child: AbsorbPointer(
+                                  absorbing: watching, child: board)),
+                        ])),
                     AbsorbPointer(
                         absorbing: watching,
                         child: _buildControlStrip(vertical: true)),
