@@ -85,6 +85,38 @@ void main() {
     await tester.pump(const Duration(milliseconds: 1000));
     await tester.pump(const Duration(milliseconds: 600));
     expect(find.text('כל הכבוד!'), findsNothing);
-    expect(find.text('הלוח נכון, אבל עוד אין משולש פינתי'), findsOneWidget);
+    expect(find.text('הלוח נכון, אבל אין בו משולש פינתי'), findsOneWidget);
+  });
+
+  testWidgets("Shemer's red blob is not a side triangle: no green, no win",
+      (tester) async {
+    final game = await open(tester, ShapeGoal.sideTriangle);
+    // Shemer's screenshot, 3 Dec 2026: red piece in the middle with red
+    // spilling into the bottom row. The board matches, but it is no
+    // triangle, and it used to turn green.
+    const rows = ['byyy rgry gyyg', 'yrrb rrrr ybrr', 'rgbb rbrg rbbb'];
+    final used = <String>{};
+    for (var r = 0; r < 3; r++) {
+      for (final (c, code) in rows[r].split(' ').indexed) {
+        CarpetTile? hit;
+        for (final p in pieces.where((p) => !used.contains(p.id))) {
+          var t = p;
+          for (var k = 0; k < 4 && hit == null; k++) {
+            if (GameState.orient(t) == code) hit = t;
+            t = t.rotateClockwise();
+          }
+          if (hit != null) break;
+        }
+        used.add(hit!.id);
+        expect(game.placeTileAt(hit, BoardPosition(r, c)), isTrue);
+      }
+    }
+    await tester.pump();
+    expect(game.isSolved, isTrue);
+    game.confirmFinished();
+    await tester.pump(const Duration(milliseconds: 1000));
+    await tester.pump(const Duration(milliseconds: 600));
+    expect(find.text('כל הכבוד!'), findsNothing);
+    expect(find.text('הלוח נכון, אבל אין בו משולש צדדי'), findsOneWidget);
   });
 }

@@ -25,6 +25,10 @@ class GameBoard extends StatelessWidget {
   final Function(CarpetTile, BoardPosition)? onTileReplace;
   final bool showMatchFeedback;
 
+  /// Extra goal on top of matching edges (shape challenge). When false, a
+  /// solved board is not shown green.
+  final bool goalMet;
+
   const GameBoard({
     super.key,
     required this.gameState,
@@ -38,6 +42,7 @@ class GameBoard extends StatelessWidget {
     this.onTileSwap,
     this.onTileReplace,
     this.showMatchFeedback = false,
+    this.goalMet = true,
   });
 
   @override
@@ -135,7 +140,7 @@ class GameBoard extends StatelessWidget {
           (byWidth < byHeight ? byWidth : byHeight).clamp(24.0, 160.0);
 
       // Green / red only after "I finished" (practice and assessment).
-      final solved = gameState.confirmedSolved;
+      final solved = gameState.confirmedSolved && goalMet;
       final full = gameState.showResult;
       return Pulse(
         active: full,

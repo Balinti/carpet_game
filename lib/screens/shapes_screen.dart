@@ -193,39 +193,41 @@ class ShapeChallengeScreen extends StatefulWidget {
 class _ShapeChallengeScreenState extends State<ShapeChallengeScreen> {
   late final GameState _game = widget.game ?? GameState.newPractice(widget.size);
   bool _done = false;
+
+  /// "I finished" on a right board without the shape: the frame stays red
+  /// and the goal line says so, until the board changes.
+  bool _missing = false;
   Timer? _timer;
+
+  @override
+  void initState() {
+    super.initState();
+    _game.addListener(_onChange);
+  }
 
   @override
   void dispose() {
     _timer?.cancel();
+    _game.removeListener(_onChange);
     _game.dispose();
     super.dispose();
   }
 
-  /// "I finished" on a full board with every edge matching: it counts only
-  /// if the shape is there too (Shemer: the challenge is the full board
-  /// plus the shape).
+  void _onChange() {
+    if (_missing && !_game.confirmedSolved) setState(() => _missing = false);
+  }
+
+  List<FoundShape> _hits() => ColorShapes.find(Map.of(_game.board))
+      .where((f) => widget.goal.accepts.contains(f.shape))
+      .toList();
+
+  /// Full board, every edge matching, "I finished", and the shape is on it
+  /// (Shemer: the challenge is the full board plus the shape).
   void _onSolved() {
     if (_done) return;
     final board = Map.of(_game.board);
-    final hits = ColorShapes.find(board)
-        .where((f) => widget.goal.accepts.contains(f.shape))
-        .toList();
-    if (hits.isEmpty) {
-      final lang = AppLocalizations.of(context).language;
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-        key: const ValueKey('shape_missing'),
-        content: Text(
-            _t(
-                lang,
-                'The board is right, but there is no ${widget.goal.en.toLowerCase()} yet',
-                'El tablero está bien, pero aún no hay ${widget.goal.es.toLowerCase()}',
-                'הלוח נכון, אבל עוד אין ${widget.goal.he}'),
-            style: const TextStyle(fontSize: 18)),
-        duration: const Duration(seconds: 3),
-      ));
-      return;
-    }
+    final hits = _hits();
+    if (hits.isEmpty) return;
     _done = true;
     _timer = Timer(const Duration(milliseconds: 900), () {
       if (!mounted) return;
@@ -242,29 +244,38 @@ class _ShapeChallengeScreenState extends State<ShapeChallengeScreen> {
   @override
   Widget build(BuildContext context) {
     final lang = AppLocalizations.of(context).language;
+    final n = '${widget.size}×${widget.size}';
+    final g = widget.goal;
     return GameScreen(
       mode: GameMode.regularFlow,
       practiceGridSize: widget.size,
       gameState: _game,
       showRestart: true,
       onSolved: _onSolved,
+      extraGoal: () => _hits().isNotEmpty,
+      onGoalMissed: () => setState(() => _missing = true),
       header: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
         child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
           ShapePicture(
-              shape: widget.goal.picture,
-              color: ShapeGoal.colors[widget.goal]!,
-              size: 44),
+              shape: g.picture, color: ShapeGoal.colors[g]!, size: 44),
           const SizedBox(width: 12),
           Flexible(
             child: Text(
-              _t(
-                  lang,
-                  'Fill the ${widget.size}×${widget.size} board with a ${widget.goal.en.toLowerCase()} in it',
-                  'Llena el tablero ${widget.size}×${widget.size} con un ${widget.goal.es.toLowerCase()}',
-                  'ממלאים לוח ${widget.size}×${widget.size} שיש בו ${widget.goal.he}'),
-              style: const TextStyle(
-                  color: Colors.white,
+              _missing
+                  ? _t(
+                      lang,
+                      'The board is right, but there is no ${g.en.toLowerCase()} on it',
+                      'El tablero está bien, pero no hay ${g.es.toLowerCase()}',
+                      'הלוח נכון, אבל אין בו ${g.he}')
+                  : _t(
+                      lang,
+                      'Fill the $n board with a ${g.en.toLowerCase()} in it',
+                      'Llena el tablero $n con un ${g.es.toLowerCase()}',
+                      'ממלאים לוח $n שיש בו ${g.he}'),
+              key: const ValueKey('shape_goal_text'),
+              style: TextStyle(
+                  color: _missing ? Colors.redAccent : Colors.white,
                   fontSize: 20,
                   fontWeight: FontWeight.w800),
             ),

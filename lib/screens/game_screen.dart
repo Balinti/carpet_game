@@ -45,6 +45,13 @@ class GameScreen extends StatefulWidget {
   /// Shown above the board (e.g. the goal of a shape challenge).
   final Widget? header;
 
+  /// Extra goal beyond matching edges (shape challenge). A solved board
+  /// counts (green, chime, onSolved) only when this also returns true.
+  final bool Function()? extraGoal;
+
+  /// Solved board without [extraGoal] (e.g. tell the player what is missing).
+  final VoidCallback? onGoalMissed;
+
   const GameScreen({
     super.key,
     required this.mode,
@@ -56,6 +63,8 @@ class GameScreen extends StatefulWidget {
     this.onGiveUp,
     this.spectatorTools,
     this.header,
+    this.extraGoal,
+    this.onGoalMissed,
   });
 
   @override
@@ -173,7 +182,9 @@ class _GameScreenState extends State<GameScreen>
 
     // Success: chime + buzz once when the grid becomes full and all-matching.
     final solved = _gameState.confirmedSolved;
-    if (solved && !_wasSolved) {
+    final goal = !solved || (widget.extraGoal?.call() ?? true);
+    if (solved && !_wasSolved && !goal) widget.onGoalMissed?.call();
+    if (solved && !_wasSolved && goal) {
       playSuccess();
       if (widget.spectatorTools == null)
         Telemetry.log('grid_solved', {
@@ -396,6 +407,7 @@ class _GameScreenState extends State<GameScreen>
       onTileSwap: _swapTiles,
       onTileReplace: _replaceTile,
       showMatchFeedback: widget.mode.showMatchFeedback,
+      goalMet: widget.extraGoal?.call() ?? true,
     );
     final watching = widget.spectatorTools != null;
     final hand = Padding(
