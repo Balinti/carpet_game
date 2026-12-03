@@ -381,7 +381,9 @@ class _HomeScreenState extends State<HomeScreen>
                               fontWeight: FontWeight.w900)),
                       const SizedBox(height: 4),
                       Text(
-                          '${e.size}×${e.size} · ${shapeCount(s.lang, e.goal, e.count)}',
+                          e.boards == 1
+                              ? '${e.size}×${e.size} · ${e.goal.name(s.lang)}'
+                              : '${e.boards} × ${e.size}×${e.size} · ${shapeCount(s.lang, e.goal, e.boards)}',
                           textAlign: TextAlign.center,
                           style: const TextStyle(
                               color: Colors.white,

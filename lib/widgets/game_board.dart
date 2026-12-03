@@ -132,96 +132,122 @@ class GameBoard extends StatelessWidget {
       // Overhead: 16 outer padding + 3 border + 4 inner padding per side, 4 per tile.
       final boards = gameState.boards;
       const boardGap = 16.0;
-      final byWidth = ((box.maxWidth - 26 * boards - boardGap * (boards - 1)) /
-              (gridSize * boards)) -
-          4;
-      final byHeight = (box.maxHeight - 26) / gridSize - 4;
-      final calculatedTileSize =
-          (byWidth < byHeight ? byWidth : byHeight).clamp(24.0, 160.0);
+      // Boards side by side; when that makes the pieces too small (several
+      // boards on a phone held upright), wrap them into more rows.
+      double tileFor(int perRow) {
+        final rows = (boards + perRow - 1) ~/ perRow;
+        final byWidth =
+            ((box.maxWidth - 26 * perRow - boardGap * (perRow - 1)) /
+                    (gridSize * perRow)) -
+                4;
+        final byHeight = ((box.maxHeight - 26 * rows - boardGap * (rows - 1)) /
+                (gridSize * rows)) -
+            4;
+        return byWidth < byHeight ? byWidth : byHeight;
+      }
+
+      var perRow = boards;
+      if (tileFor(boards) < 40) {
+        for (var p = boards - 1; p >= 1; p--) {
+          if (tileFor(p) > tileFor(perRow)) perRow = p;
+        }
+      }
+      final calculatedTileSize = tileFor(perRow).clamp(24.0, 160.0);
 
       // Green / red only after "I finished" (practice and assessment).
       final solved = gameState.confirmedSolved && goalMet;
       final full = gameState.showResult;
       return Pulse(
         active: full,
-        builder: (pulse) => Center(
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              for (var b = 0; b < boards; b++) ...[
-                if (b > 0) const SizedBox(width: boardGap - 12),
-                Container(
-                  // Gives the growing frame its room, so nothing overflows.
-                  padding: EdgeInsets.all(full ? 6 - 3 * pulse : 6),
-                  child: Container(
-                    decoration: BoxDecoration(
-                      border: Border.all(
-                        color: solved
-                            ? Colors.greenAccent
-                            : full
-                                ? Colors.redAccent
-                                : VisualStyle.current.isClassic
-                                    ? Theme.of(context).colorScheme.primary
-                                    : VisualStyle.current.boardFrame,
-                        width: full ? 3 + 3 * pulse : 3,
-                      ),
-                      boxShadow: full
-                          ? [
-                              BoxShadow(
-                                color: (solved
-                                        ? Colors.greenAccent
-                                        : Colors.redAccent)
-                                    .withOpacity(0.35 + 0.45 * pulse),
-                                blurRadius: 12 + 24 * pulse,
-                                spreadRadius: 2 + 6 * pulse,
-                              ),
-                            ]
-                          : null,
-                      borderRadius: BorderRadius.circular(
-                          VisualStyle.current.isClassic ? 8 : 18),
+        builder: (pulse) {
+          Widget boardAt(int b) => Container(
+                // Gives the growing frame its room, so nothing overflows.
+                padding: EdgeInsets.all(full ? 6 - 3 * pulse : 6),
+                child: Container(
+                  decoration: BoxDecoration(
+                    border: Border.all(
+                      color: solved
+                          ? Colors.greenAccent
+                          : full
+                              ? Colors.redAccent
+                              : VisualStyle.current.isClassic
+                                  ? Theme.of(context).colorScheme.primary
+                                  : VisualStyle.current.boardFrame,
+                      width: full ? 3 + 3 * pulse : 3,
                     ),
-                    padding: const EdgeInsets.all(4),
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: List.generate(gridSize, (row) {
-                        return Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: List.generate(gridSize, (c) {
-                            final col = b * (gridSize + 1) + c;
-                            final position = BoardPosition(row, col);
-                            final tile = gameState.board[position];
+                    boxShadow: full
+                        ? [
+                            BoxShadow(
+                              color: (solved
+                                      ? Colors.greenAccent
+                                      : Colors.redAccent)
+                                  .withOpacity(0.35 + 0.45 * pulse),
+                              blurRadius: 12 + 24 * pulse,
+                              spreadRadius: 2 + 6 * pulse,
+                            ),
+                          ]
+                        : null,
+                    borderRadius: BorderRadius.circular(
+                        VisualStyle.current.isClassic ? 8 : 18),
+                  ),
+                  padding: const EdgeInsets.all(4),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: List.generate(gridSize, (row) {
+                      return Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: List.generate(gridSize, (c) {
+                          final col = b * (gridSize + 1) + c;
+                          final position = BoardPosition(row, col);
+                          final tile = gameState.board[position];
 
-                            if (tile != null) {
-                              // Show placed tile - tap to rotate, drag to swap
-                              return Padding(
-                                key: ValueKey('board_tile_${tile.id}'),
-                                padding: const EdgeInsets.all(2),
-                                child: _withMismatchMarks(
-                                  position,
-                                  tile,
-                                  calculatedTileSize,
-                                  full && !solved ? pulse : null,
-                                  _buildPlacedTile(context, tile, position,
-                                      calculatedTileSize),
-                                ),
-                              );
-                            } else {
-                              return Padding(
-                                padding: const EdgeInsets.all(2),
-                                child: _buildFixedGridSlot(
-                                    context, position, calculatedTileSize),
-                              );
-                            }
-                          }),
-                        );
-                      }),
-                    ),
+                          if (tile != null) {
+                            // Show placed tile - tap to rotate, drag to swap
+                            return Padding(
+                              key: ValueKey('board_tile_${tile.id}'),
+                              padding: const EdgeInsets.all(2),
+                              child: _withMismatchMarks(
+                                position,
+                                tile,
+                                calculatedTileSize,
+                                full && !solved ? pulse : null,
+                                _buildPlacedTile(context, tile, position,
+                                    calculatedTileSize),
+                              ),
+                            );
+                          } else {
+                            return Padding(
+                              padding: const EdgeInsets.all(2),
+                              child: _buildFixedGridSlot(
+                                  context, position, calculatedTileSize),
+                            );
+                          }
+                        }),
+                      );
+                    }),
                   ),
                 ),
+              );
+          return Center(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                for (var first = 0; first < boards; first += perRow)
+                  Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      for (var b = first;
+                          b < boards && b < first + perRow;
+                          b++) ...[
+                        if (b > first) const SizedBox(width: boardGap - 12),
+                        boardAt(b),
+                      ],
+                    ],
+                  ),
               ],
-            ],
-          ),
-        ),
+            ),
+          );
+        },
       );
     });
   }

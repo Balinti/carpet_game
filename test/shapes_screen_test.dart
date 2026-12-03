@@ -15,12 +15,13 @@ void main() {
   ];
 
   Future<GameState> open(WidgetTester tester, ShapeGoal goal,
-      {int? exercise}) async {
-    tester.view.physicalSize = const Size(800, 1600);
+      {int? exercise, Size screen = const Size(800, 1600)}) async {
+    tester.view.physicalSize = screen;
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
     final game = GameState.newPractice(
         exercise != null ? shapeExercises[exercise].size : 3,
+        boards: exercise != null ? shapeExercises[exercise].boards : 1,
         deal: List.of(pieces));
     await tester.pumpWidget(MaterialApp(
       locale: AppLanguage.hebrew.locale,
@@ -125,70 +126,82 @@ void main() {
     expect(find.text('הלוח נכון, אבל אין בו משולש צדדי'), findsOneWidget);
   });
 
-  /// Places pieces by their TRBL codes (rows of codes), any free piece.
+  /// Places pieces by their TRBL codes: one list of rows per board (boards
+  /// side by side, one empty column between them), any free piece.
   Future<void> fillCodes(
-      WidgetTester tester, GameState game, List<String> rows) async {
+      WidgetTester tester, GameState game, List<List<String>> boards) async {
     final used = <String>{};
-    for (var r = 0; r < rows.length; r++) {
-      for (final (c, code) in rows[r].split(' ').indexed) {
-        CarpetTile? hit;
-        for (final p in pieces.where((p) => !used.contains(p.id))) {
-          var t = p;
-          for (var k = 0; k < 4 && hit == null; k++) {
-            if (GameState.orient(t) == code) hit = t;
-            t = t.rotateClockwise();
+    for (final (b, rows) in boards.indexed) {
+      for (var r = 0; r < rows.length; r++) {
+        for (final (c, code) in rows[r].split(' ').indexed) {
+          CarpetTile? hit;
+          for (final p in pieces.where((p) => !used.contains(p.id))) {
+            var t = p;
+            for (var k = 0; k < 4 && hit == null; k++) {
+              if (GameState.orient(t) == code) hit = t;
+              t = t.rotateClockwise();
+            }
+            if (hit != null) break;
           }
-          if (hit != null) break;
+          used.add(hit!.id);
+          expect(game.placeTileAt(hit, BoardPosition(r, b * 4 + c)), isTrue);
         }
-        used.add(hit!.id);
-        expect(game.placeTileAt(hit, BoardPosition(r, c)), isTrue);
       }
     }
     await tester.pump();
     expect(game.isSolved, isTrue);
   }
 
-  testWidgets('exercise 2: 3x3 with 2 rhombi clears and opens exercise 3',
-      (tester) async {
-    final game = await open(tester, ShapeGoal.rhombus, exercise: 1);
-    expect(find.text('תרגיל 2 · ממלאים לוח 3×3 שיש בו 2 מעוינים'),
-        findsOneWidget);
-    await fillCodes(tester, game, ['rggb brgg byrr', 'ggbb gyyg rgyy', 'bggr yybg ybry']);
+  Future<void> finish(WidgetTester tester, GameState game) async {
     game.confirmFinished();
     await tester.pump(const Duration(milliseconds: 1000));
     await tester.pump(const Duration(milliseconds: 600));
+  }
+
+  testWidgets('exercise 2: two 3x3 boards, a rhombus on each, opens 3',
+      (tester) async {
+    final game = await open(tester, ShapeGoal.rhombus, exercise: 1);
+    expect(game.boards, 2);
+    expect(find.text('תרגיל 2 · ממלאים 2 לוחות 3×3, ובכל לוח מעוין'),
+        findsOneWidget);
+    await fillCodes(tester, game, [
+      ['bgry gyyg bryy', 'rgbb yybg yrgy', 'bygg brby ggyr'],
+      ['gbby rbbb bbbb', 'bbry bggb brgg', 'rbrg ggrb gbrg'],
+    ]);
+    await finish(tester, game);
     expect(find.text('כל הכבוד!'), findsOneWidget);
     expect(find.text('בנית 2 מעוינים'), findsOneWidget);
     await tester.tap(find.byKey(const ValueKey('shape_next')));
     await tester.pump(const Duration(milliseconds: 600));
     await tester.pump(const Duration(milliseconds: 600));
-    expect(find.text('תרגיל 3 · ממלאים לוח 4×4 שיש בו 3 מעוינים'),
+    expect(find.text('תרגיל 3 · ממלאים 3 לוחות 3×3, ובכל לוח מעוין'),
         findsOneWidget);
   });
 
-  testWidgets('exercise 2 with only 1 rhombus says 1 of 2', (tester) async {
+  testWidgets('exercise 2 with a rhombus on only one board says 1 of 2',
+      (tester) async {
     final game = await open(tester, ShapeGoal.rhombus, exercise: 1);
-    await fillCodes(tester, game, ['ggrb gbyg ygbb', 'rybg yyyy brgy', 'brgr ybbr gygb']);
-    game.confirmFinished();
-    await tester.pump(const Duration(milliseconds: 1000));
-    await tester.pump(const Duration(milliseconds: 600));
+    await fillCodes(tester, game, [
+      ['bgry gyyg bryy', 'rgbb yybg yrgy', 'bygg brby ggyr'],
+      ['ygbg ybrg yrrb', 'bggr ryrg ryyy', 'gbrg rggb ybrg'],
+    ]);
+    await finish(tester, game);
     expect(find.text('כל הכבוד!'), findsNothing);
-    expect(find.text('תרגיל 2 · הלוח נכון, אבל יש בו 1 מעוינים מתוך 2'),
+    expect(
+        find.text('תרגיל 2 · הלוחות נכונים, אבל רק ב-1 מתוך 2 לוחות יש מעוין'),
         findsOneWidget);
   });
 
-  testWidgets('exercise 4: 4x4 with 4 rhombi clears (last exercise)',
+  testWidgets('exercise 4: four 3x3 boards use all 36 pieces (last one)',
       (tester) async {
     final game = await open(tester, ShapeGoal.rhombus, exercise: 3);
     await fillCodes(tester, game, [
-      'gyyr bgyy ygbg brgg',
-      'yybr ybry bbbb gryb',
-      'bryb rrrr bggr yrgg',
-      'ybrg rbyb ggbb gbyg',
+      ['ybyr ryyb ggyy', 'yryg yybr ybgy', 'yggg bbgg gygb'],
+      ['bggr bygg byyy', 'ggbr gbrg ybrb', 'bgyr ryrg rggy'],
+      ['rrrr gybr rgyy', 'rbyr bbbb ygrb', 'yyry bgry rgyg'],
+      ['brry brgr bbbr', 'rgyb gggg bbrg', 'yyyy gbby rybb'],
     ]);
-    game.confirmFinished();
-    await tester.pump(const Duration(milliseconds: 1000));
-    await tester.pump(const Duration(milliseconds: 600));
+    await finish(tester, game);
     expect(find.text('בנית 4 מעוינים'), findsOneWidget);
     expect(find.byKey(const ValueKey('shape_next')), findsNothing);
   });
@@ -206,4 +219,22 @@ void main() {
     await tester.pump(const Duration(seconds: 5));
     expect(find.byKey(const ValueKey('shape_example')), findsNothing);
   });
+
+  for (final screen in const [Size(390, 844), Size(844, 390)]) {
+    testWidgets('4 boards fit a phone ($screen) with no overflow',
+        (tester) async {
+      final game = await open(tester, ShapeGoal.rhombus,
+          exercise: 3, screen: screen);
+      await fillCodes(tester, game, [
+        ['ybyr ryyb ggyy', 'yryg yybr ybgy', 'yggg bbgg gygb'],
+        ['bggr bygg byyy', 'ggbr gbrg ybrb', 'bgyr ryrg rggy'],
+        ['rrrr gybr rgyy', 'rbyr bbbb ygrb', 'yyry bgry rgyg'],
+        ['brry brgr bbbr', 'rgyb gggg bbrg', 'yyyy gbby rybb'],
+      ]);
+      expect(tester.takeException(), isNull);
+      final a = tester.getRect(find.byKey(const ValueKey('board_tile_build_0'),
+          skipOffstage: false));
+      expect(a.width, greaterThan(30));
+    });
+  }
 }
