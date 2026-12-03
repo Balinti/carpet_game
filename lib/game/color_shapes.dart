@@ -24,21 +24,21 @@ enum ColorShape {
 
   /// A one-color piece with 2 large triangles on two sides: a right
   /// triangle whose legs are 2 pieces long.
-  cornerTriangle('משולש ישר זווית', [
+  cornerTriangle('משולש פינתי', [
     (1, 1, 0), (1, 1, 1), (1, 1, 2), (1, 1, 3), //
     (0, 1, 1), (0, 1, 2), (1, 0, 1), (1, 0, 2),
   ]),
 
   /// A one-color piece with a large triangle on each side and a small
   /// triangle on top: a triangle with a 3-piece base.
-  bigTriangle('משולש גדול', [
+  sideTriangle('משולש צדדי', [
     (1, 1, 0), (1, 1, 1), (1, 1, 2), (1, 1, 3), //
     (0, 1, 2), (1, 0, 1), (1, 0, 2), (1, 2, 3), (1, 2, 2),
   ]),
 
   /// A one-color piece with 3 large and 2 small triangles: a rectangle
   /// standing on its corner.
-  slantedRectangle('מלבן אלכסוני', [
+  rectangle('מלבן', [
     (1, 1, 0), (1, 1, 1), (1, 1, 2), (1, 1, 3), //
     (0, 1, 1), (0, 1, 2), (0, 2, 3), (0, 2, 2), (1, 2, 0), (1, 2, 3),
     (1, 0, 1), (2, 1, 0),

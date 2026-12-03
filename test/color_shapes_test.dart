@@ -34,7 +34,7 @@ void main() {
           '.... bbyg ....',
           'ryyb yyyy bgyy',
         ])),
-        'bigTriangle:yellow');
+        'sideTriangle:yellow');
   });
 
   test('slanted rectangle: one-color piece + 3 large + 2 small', () {
@@ -44,7 +44,7 @@ void main() {
           'ybry bbbb bygb',
           '.... brgg ....',
         ])),
-        'slantedRectangle:blue');
+        'rectangle:blue');
   });
 
   test('the 7-rhombus board (bot v4) has exactly the 7 rhombi', () {
