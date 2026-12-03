@@ -91,11 +91,6 @@ class _S {
       'Build it anywhere · 3×3 first, then bigger',
       'En cualquier lugar · primero 3×3, luego más grande',
       'בכל מקום בלוח · קודם 3×3, אחר כך גדול יותר');
-  String get shapes => _t('Shape path', 'Ruta de formas', 'מסלול צורות');
-  String get shapesSub => _t(
-      'Build 7 shapes while filling the board',
-      'Forma 7 figuras mientras llenas el tablero',
-      'בונים 7 צורות תוך כדי מילוי הלוח');
 }
 
 /// Bright gradient for each practice size.
@@ -253,18 +248,6 @@ class _HomeScreenState extends State<HomeScreen>
                               ],
                               onTap: () => _push((_) =>
                                   const GameScreen(mode: GameMode.regularFlow)),
-                            ),
-                            const SizedBox(height: 12),
-                            _PathCard(
-                              title: s.shapes,
-                              subtitle: s.shapesSub,
-                              icon: Icons.category_rounded,
-                              colors: const [
-                                Color(0xFF3DDC97),
-                                Color(0xFF00B3A4)
-                              ],
-                              onTap: () => _push((_) =>
-                                  const GameScreen(mode: GameMode.shapeFlow)),
                             ),
                           ],
                         ),
