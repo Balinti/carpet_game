@@ -9,8 +9,8 @@ import '../models/models.dart';
 import '../widgets/tile_widget.dart';
 import 'game_screen.dart';
 
-/// Shemer's shapes section: build one shape anywhere on the board, first on
-/// 3×3, then on bigger boards. The game recognizes it wherever it is,
+/// Shemer's shapes section: fill the whole board (every edge matching) with
+/// one shape somewhere on it, first on 3×3, then on bigger boards. The game recognizes it wherever it is,
 /// turned or mirrored (see game/color_shapes.dart).
 enum ShapeGoal {
   rhombus('Rhombus', 'Rombo', 'מעוין',
@@ -175,8 +175,8 @@ class ShapeOutlinePainter extends CustomPainter {
 }
 
 /// One shape on one board size: the regular board and Builder, with the
-/// goal on top. When the shape appears anywhere on the board, it is
-/// outlined and the next size opens.
+/// goal on top. Cleared when the board is full, every edge matches, and the
+/// shape is somewhere on it; then it is outlined and the next size opens.
 class ShapeChallengeScreen extends StatefulWidget {
   final ShapeGoal goal;
   final int size;
@@ -196,28 +196,38 @@ class _ShapeChallengeScreenState extends State<ShapeChallengeScreen> {
   Timer? _timer;
 
   @override
-  void initState() {
-    super.initState();
-    _game.addListener(_check);
-  }
-
-  @override
   void dispose() {
     _timer?.cancel();
-    _game.removeListener(_check);
     _game.dispose();
     super.dispose();
   }
 
-  void _check() {
+  /// "I finished" on a full board with every edge matching: it counts only
+  /// if the shape is there too (Shemer: the challenge is the full board
+  /// plus the shape).
+  void _onSolved() {
     if (_done) return;
     final board = Map.of(_game.board);
     final hits = ColorShapes.find(board)
         .where((f) => widget.goal.accepts.contains(f.shape))
         .toList();
-    if (hits.isEmpty) return;
+    if (hits.isEmpty) {
+      final lang = AppLocalizations.of(context).language;
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+        key: const ValueKey('shape_missing'),
+        content: Text(
+            _t(
+                lang,
+                'The board is right, but there is no ${widget.goal.en.toLowerCase()} yet',
+                'El tablero está bien, pero aún no hay ${widget.goal.es.toLowerCase()}',
+                'הלוח נכון, אבל עוד אין ${widget.goal.he}'),
+            style: const TextStyle(fontSize: 18)),
+        duration: const Duration(seconds: 3),
+      ));
+      return;
+    }
     _done = true;
-    _timer = Timer(const Duration(milliseconds: 500), () {
+    _timer = Timer(const Duration(milliseconds: 900), () {
       if (!mounted) return;
       Navigator.pushReplacement(
         context,
@@ -237,6 +247,7 @@ class _ShapeChallengeScreenState extends State<ShapeChallengeScreen> {
       practiceGridSize: widget.size,
       gameState: _game,
       showRestart: true,
+      onSolved: _onSolved,
       header: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
         child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
@@ -249,9 +260,9 @@ class _ShapeChallengeScreenState extends State<ShapeChallengeScreen> {
             child: Text(
               _t(
                   lang,
-                  'Build a ${widget.goal.en.toLowerCase()} · ${widget.size}×${widget.size}',
-                  'Forma un ${widget.goal.es.toLowerCase()} · ${widget.size}×${widget.size}',
-                  'בונים ${widget.goal.he} · ${widget.size}×${widget.size}'),
+                  'Fill the ${widget.size}×${widget.size} board with a ${widget.goal.en.toLowerCase()} in it',
+                  'Llena el tablero ${widget.size}×${widget.size} con un ${widget.goal.es.toLowerCase()}',
+                  'ממלאים לוח ${widget.size}×${widget.size} שיש בו ${widget.goal.he}'),
               style: const TextStyle(
                   color: Colors.white,
                   fontSize: 20,

@@ -88,9 +88,9 @@ class _S {
       '12 niveles, de 2×2 a 6×6', '12 שלבים, מ-2×2 ועד 6×6');
   String get shapeSection => _t('Shapes', 'Formas', 'צורות');
   String get shapeSectionSub => _t(
-      'Build it anywhere · 3×3 first, then bigger',
-      'En cualquier lugar · primero 3×3, luego más grande',
-      'בכל מקום בלוח · קודם 3×3, אחר כך גדול יותר');
+      'Full board + the shape · 3×3 first, then bigger',
+      'Tablero lleno + la figura · primero 3×3',
+      'לוח מלא + הצורה · קודם 3×3, אחר כך גדול יותר');
 }
 
 /// Bright gradient for each practice size.
