@@ -8,6 +8,7 @@ import '../l10n/l10n.dart';
 import '../models/models.dart';
 import '../widgets/tile_widget.dart';
 import 'game_screen.dart';
+import '../telemetry.dart';
 
 /// Shemer's shapes section: fill the whole board (every edge matching) with
 /// one shape somewhere on it, first on 3×3, then on bigger boards. The game recognizes it wherever it is,
@@ -247,6 +248,30 @@ class _ShapeChallengeScreenState extends State<ShapeChallengeScreen> {
   bool _missing = false;
   Timer? _timer;
 
+  /// The example shape is hidden; a tap shows it for a few seconds and
+  /// is recorded (Shemer: only if the player doesn't remember).
+  bool _showExample = false;
+  int _examples = 0;
+  Timer? _exampleTimer;
+
+  void _revealExample() {
+    _examples++;
+    final data = {
+      'shape': widget.goal.name,
+      'size': widget.size,
+      'count': widget.count,
+      if (widget.exercise != null) 'exercise': widget.exercise! + 1,
+      'n': _examples,
+    };
+    _game.recordExampleShown(data);
+    Telemetry.log('shape_example', data);
+    _exampleTimer?.cancel();
+    setState(() => _showExample = true);
+    _exampleTimer = Timer(const Duration(seconds: 4), () {
+      if (mounted) setState(() => _showExample = false);
+    });
+  }
+
   @override
   void initState() {
     super.initState();
@@ -256,6 +281,7 @@ class _ShapeChallengeScreenState extends State<ShapeChallengeScreen> {
   @override
   void dispose() {
     _timer?.cancel();
+    _exampleTimer?.cancel();
     _game.removeListener(_onChange);
     _game.dispose();
     super.dispose();
@@ -310,8 +336,21 @@ class _ShapeChallengeScreenState extends State<ShapeChallengeScreen> {
       header: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
         child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-          ShapePicture(
-              shape: g.picture, color: ShapeGoal.colors[g]!, size: 44),
+          if (_showExample)
+            ShapePicture(
+                key: const ValueKey('shape_example'),
+                shape: g.picture,
+                color: ShapeGoal.colors[g]!,
+                size: 44)
+          else
+            IconButton(
+              key: const ValueKey('show_example'),
+              tooltip: _t(lang, 'Show an example', 'Ver un ejemplo',
+                  'להראות דוגמה'),
+              icon: const Icon(Icons.lightbulb_outline_rounded,
+                  color: Colors.white70, size: 30),
+              onPressed: _revealExample,
+            ),
           const SizedBox(width: 12),
           Flexible(
             child: Text(

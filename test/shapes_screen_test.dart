@@ -192,4 +192,18 @@ void main() {
     expect(find.text('בנית 4 מעוינים'), findsOneWidget);
     expect(find.byKey(const ValueKey('shape_next')), findsNothing);
   });
+
+  testWidgets('the example is hidden until asked for, and the ask is logged',
+      (tester) async {
+    final game = await open(tester, ShapeGoal.rhombus, exercise: 0);
+    final events = <String>[];
+    game.onTrack = (kind, data) => events.add(kind);
+    expect(find.byKey(const ValueKey('shape_example')), findsNothing);
+    await tester.tap(find.byKey(const ValueKey('show_example')));
+    await tester.pump();
+    expect(find.byKey(const ValueKey('shape_example')), findsOneWidget);
+    expect(events, contains('example'));
+    await tester.pump(const Duration(seconds: 5));
+    expect(find.byKey(const ValueKey('shape_example')), findsNothing);
+  });
 }

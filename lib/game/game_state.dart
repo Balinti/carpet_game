@@ -248,6 +248,13 @@ class GameState extends ChangeNotifier {
     _track('help');
   }
 
+  /// Shape challenge: the player asked to see the example shape (Shemer:
+  /// hidden by default, every look goes into the data).
+  void recordExampleShown(Map<String, Object?> data) {
+    _log('example', data);
+    _track('example', data);
+  }
+
   /// Id of the placed piece selected on the board (red frame + rotate buttons).
   String? _selectedBoardTileId;
 
