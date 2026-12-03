@@ -5,7 +5,8 @@
 //   flutter run -t lib/debug_diamonds_main.dart
 //
 // The board was found by a search over all 36 pieces (edges must match,
-// exactly 7 one-color diamonds, no two of one color touching).
+// exactly 7 one-color diamonds, and each diamond isolated: no triangle
+// touching its outline from outside has its color).
 import 'dart:async';
 import 'dart:math' as math;
 
@@ -23,42 +24,42 @@ import 'widgets/visual_style.dart';
 
 /// (row, col, piece index in buildTileCodes, clockwise turns), row order.
 const _moves = [
-  (0, 0, 19, 3),
-  (0, 1, 6, 1),
-  (0, 2, 27, 2),
-  (0, 3, 9, 3),
-  (0, 4, 1, 0),
-  (0, 5, 13, 0),
-  (1, 0, 2, 0),
-  (1, 1, 33, 3),
+  (0, 0, 9, 0),
+  (0, 1, 14, 2),
+  (0, 2, 0, 1),
+  (0, 3, 35, 3),
+  (0, 4, 13, 3),
+  (0, 5, 15, 1),
+  (1, 0, 31, 3),
+  (1, 1, 25, 2),
   (1, 2, 30, 3),
   (1, 3, 18, 0),
   (1, 4, 24, 0),
-  (1, 5, 15, 2),
-  (2, 0, 25, 1),
-  (2, 1, 16, 1),
-  (2, 2, 7, 2),
+  (1, 5, 1, 2),
+  (2, 0, 23, 0),
+  (2, 1, 4, 1),
+  (2, 2, 7, 1),
   (2, 3, 32, 1),
-  (2, 4, 31, 1),
-  (2, 5, 17, 3),
-  (3, 0, 22, 2),
-  (3, 1, 10, 3),
-  (3, 2, 3, 2),
-  (3, 3, 28, 0),
-  (3, 4, 29, 0),
-  (3, 5, 4, 2),
-  (4, 0, 14, 2),
-  (4, 1, 11, 0),
+  (2, 4, 11, 2),
+  (2, 5, 6, 1),
+  (3, 0, 5, 3),
+  (3, 1, 10, 0),
+  (3, 2, 33, 0),
+  (3, 3, 28, 3),
+  (3, 4, 34, 2),
+  (3, 5, 29, 0),
+  (4, 0, 20, 3),
+  (4, 1, 17, 0),
   (4, 2, 26, 0),
-  (4, 3, 34, 3),
-  (4, 4, 35, 3),
-  (4, 5, 12, 2),
-  (5, 0, 5, 1),
-  (5, 1, 23, 0),
-  (5, 2, 21, 3),
-  (5, 3, 20, 2),
-  (5, 4, 0, 3),
-  (5, 5, 8, 0),
+  (4, 3, 22, 3),
+  (4, 4, 21, 2),
+  (4, 5, 8, 3),
+  (5, 0, 3, 3),
+  (5, 1, 12, 1),
+  (5, 2, 2, 2),
+  (5, 3, 16, 2),
+  (5, 4, 27, 3),
+  (5, 5, 19, 2),
 ];
 
 /// Full-color diamonds: centered on these pieces (row, col).
